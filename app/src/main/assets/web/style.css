@@ -89,6 +89,12 @@ body.offline .top { border-bottom-color: var(--err); }
 main { padding: 12px var(--gut) 24px; max-width: 640px; margin: 0 auto; }
 .view { display: none; }
 .view.active { display: block; }
+/* Control tab: the player fills the screen height and sits in its middle. */
+#v-now.active {
+  display: flex; flex-direction: column; justify-content: center;
+  min-height: calc(100vh - var(--top-h) - var(--tabs-h) - var(--safe-b) - 36px);
+  min-height: calc(100dvh - var(--top-h) - var(--tabs-h) - var(--safe-b) - 36px);
+}
 h2 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin: 8px 0 14px; }
 h3 { font-size: 15px; margin: 22px 0 6px; }
 .hint { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }

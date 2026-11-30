@@ -4,6 +4,13 @@ A YouTube remote for your TV, with a real queue managed from your Android phone.
 
 The app is available in **English and French** (it follows your phone's language, or pick one in Settings → Options).
 
+<p align="center">
+  <img src="docs/screenshots/control.png" width="23%" alt="Playback controls and dynamic theme" />
+  <img src="docs/screenshots/queue.png" width="23%" alt="Queue with party guests and radio mode" />
+  <img src="docs/screenshots/search.png" width="23%" alt="Built-in YouTube search" />
+  <img src="docs/screenshots/party.png" width="23%" alt="Paired TVs and Party mode QR code" />
+</p>
+
 ## Features
 
 - **Pair a TV** with YouTube's TV code or by finding it on the Wi-Fi. The connection repairs itself (sleep, network loss, expired token).

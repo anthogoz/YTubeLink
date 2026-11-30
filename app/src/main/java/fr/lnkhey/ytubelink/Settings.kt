@@ -1,0 +1,69 @@
+package fr.lnkhey.ytubelink
+
+import org.json.JSONObject
+import java.io.File
+
+/** App settings, saved in settings.json. */
+object Settings {
+    /** Radio mode: when the queue reaches its end, suggested videos are added. */
+    @Volatile var radio = false
+    /** Fair queue: videos added "at the end" take turns between people. */
+    @Volatile var fair = true
+    /** Party-mode guest rights: "all" (can do everything) or "add" (add at the end only). */
+    @Volatile var guestPerm = "all"
+    /** SponsorBlock: skip the non-music parts of music videos. */
+    @Volatile var sponsorBlock = true
+    /** Relaunch the TV's YouTube app (DIAL) when we want to play and it is closed. */
+    @Volatile var autoLaunch = true
+    /** Always without subtitles: turn them off for every video, and as soon as the TV turns them back on. */
+    @Volatile var noCaptions = true
+    /** Interface language: "auto" (phone language), "en" or "fr". */
+    @Volatile var lang = "auto"
+
+    private var file: File? = null
+
+    @Synchronized
+    fun load(f: File) {
+        file = f
+        val o = Store.read(f) ?: return
+        radio = o.optBoolean("radio", radio)
+        fair = o.optBoolean("fair", fair)
+        guestPerm = if (o.optString("guestPerm") == "add") "add" else "all"
+        sponsorBlock = o.optBoolean("sponsorBlock", sponsorBlock)
+        autoLaunch = o.optBoolean("autoLaunch", autoLaunch)
+        noCaptions = o.optBoolean("noCaptions", noCaptions)
+        lang = cleanLang(o.optString("lang"))
+    }
+
+    private fun cleanLang(v: Any?): String = if (v == "en" || v == "fr") v as String else "auto"
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("radio", radio)
+        .put("fair", fair)
+        .put("guestPerm", guestPerm)
+        .put("sponsorBlock", sponsorBlock)
+        .put("autoLaunch", autoLaunch)
+        .put("noCaptions", noCaptions)
+        .put("lang", lang)
+
+    /** Changes a setting. Returns the message to show. */
+    @Synchronized
+    fun set(key: String, value: Any?): String {
+        val on = value == true || value == "true"
+        val message = when (key) {
+            "radio" -> { radio = on; I18n.t(if (on) "radio_on" else "radio_off") }
+            "fair" -> { fair = on; I18n.t(if (on) "fair_on" else "fair_off") }
+            "guestPerm" -> {
+                guestPerm = if (value == "add") "add" else "all"
+                I18n.t(if (guestPerm == "add") "guests_add_only" else "guests_all")
+            }
+            "sponsorBlock" -> { sponsorBlock = on; I18n.t(if (on) "sponsorblock_on" else "sponsorblock_off") }
+            "autoLaunch" -> { autoLaunch = on; I18n.t(if (on) "autolaunch_on" else "autolaunch_off") }
+            "noCaptions" -> { noCaptions = on; I18n.t(if (on) "captions_always_off" else "captions_left_to_tv") }
+            "lang" -> { lang = cleanLang(value); I18n.t("language_changed") }
+            else -> throw IllegalArgumentException(I18n.t("unknown_setting"))
+        }
+        file?.let { Store.write(it, toJson()) }
+        return message
+    }
+}

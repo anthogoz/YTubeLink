@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YTubeLink</string>
+    <string name="share_now">TV: play now</string>
+    <string name="share_next">TV: play next</string>
+    <string name="share_end">TV: add to the end</string>
+</resources>

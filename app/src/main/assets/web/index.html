@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>YTubeLink</title>
+<link rel="stylesheet" href="style.css">
+<!-- In the Android app, the app itself handles the system insets. -->
+<script>if (window.YTLNative) document.documentElement.classList.add('app');</script>
+</head>
+<body data-view="now">
+<!-- Background: blurred thumbnail of the current video (two layers for the fade). -->
+<div id="bg" aria-hidden="true"><div class="bgl"></div><div class="bgl"></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><path d="M3 15h18v-2H3v2zm0 4h18v-2H3v2zm0-8h18V9H3v2zm0-6v2h18V5H3z"/></symbol>
+  <symbol id="i-playnext" viewBox="0 0 24 24"><path d="M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z"/></symbol>
+  <symbol id="i-vdown" viewBox="0 0 24 24"><path d="M18.5 12A4.5 4.5 0 0 0 16 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/></symbol>
+  <symbol id="i-vup" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 0 0 16 14a3 3 0 1 0 3 3V8h3V6h-5z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+  <symbol id="i-party" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><path d="M3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8c0-1.11-.89-2-2-2H8.3l8.26-3.34L15.88 1 3.24 6.15zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8h-2v-2h-2v2H4V8h16v4z"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6a2 2 0 0 0-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
+  <symbol id="i-artist" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+  <symbol id="i-verified" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
+  <symbol id="i-now" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5-6 4.5z"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
+  <symbol id="i-fill" viewBox="0 0 24 24"><path d="M5 15h2V8.41L18.59 20 20 18.59 8.41 7H15V5H5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></symbol>
+  <symbol id="i-remote" viewBox="0 0 24 24"><path d="M15 9H9c-.55 0-1 .45-1 1v12c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V10c0-.55-.45-1-1-1zm-3 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM7.05 6.05l1.41 1.41a5.02 5.02 0 0 1 7.08 0l1.41-1.41A6.98 6.98 0 0 0 12 4c-1.93 0-3.68.78-4.95 2.05zM12 0C8.96 0 6.21 1.23 4.22 3.22l1.41 1.41A8.97 8.97 0 0 1 12 2c2.49 0 4.74 1.01 6.36 2.64l1.41-1.41A10.96 10.96 0 0 0 12 0z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="m20.38 8.57-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="brand">YTubeLink</div>
+  <div class="chips">
+    <button id="partychip" class="chip party hidden" type="button" data-i18n-attr="aria-label:party_chip_aria"><svg class="ic"><use href="#i-party"/></svg><span data-i18n="party_chip">Party</span></button>
+    <button id="mechip" class="chip me hidden" type="button" data-i18n-attr="aria-label:me_chip_aria"><span id="mename"></span></button>
+    <button id="tvchip" class="chip off" type="button"><span class="dot"></span><span id="tvname">…</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- Control -->
+  <section id="v-now" class="view active">
+    <div id="banner" class="banner hidden"><span id="bannerText"></span><button id="bannerBtn" class="btn small" type="button"></button></div>
+    <div class="player">
+      <div class="art noimg"><img id="art" alt=""></div>
+      <div class="meta">
+        <div id="title" class="title" data-i18n="nothing_playing">Nothing playing</div>
+        <div id="author" class="author"></div>
+        <div id="addedBy" class="by"></div>
+      </div>
+      <div class="timeline">
+        <input id="seek" type="range" min="0" max="1" step="1" value="0" data-i18n-attr="aria-label:seek_aria">
+        <div class="times"><span id="tpos">0:00</span><span id="tdur">0:00</span></div>
+      </div>
+      <div class="controls">
+        <button id="bPrev" class="ctl" type="button" data-i18n-attr="aria-label:previous"><svg class="ic"><use href="#i-prev"/></svg></button>
+        <button id="bPlay" class="ctl big" type="button" data-i18n-attr="aria-label:play_pause"><svg class="ic"><use href="#i-play"/></svg></button>
+        <button id="bNext" class="ctl" type="button" data-i18n-attr="aria-label:next"><svg class="ic"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="volume">
+        <button id="vDown" class="ctl s" type="button" data-i18n-attr="aria-label:vol_down"><svg class="ic"><use href="#i-vdown"/></svg></button>
+        <input id="vol" type="range" min="0" max="100" step="1" value="50" data-i18n-attr="aria-label:volume">
+        <button id="vUp" class="ctl s" type="button" data-i18n-attr="aria-label:vol_up"><svg class="ic"><use href="#i-vup"/></svg></button>
+      </div>
+      <div class="extras">
+        <button id="bMute" class="pill" type="button"><svg class="ic"><use href="#i-mute"/></svg><span id="muteTxt" data-i18n="mute">Mute</span></button>
+        <label class="pill" id="speedPill"><svg class="ic"><use href="#i-speed"/></svg><span id="speedTxt">1×</span>
+          <!-- Options filled by app.js (decimal separator of the language). -->
+          <select id="speed" data-i18n-attr="aria-label:speed_aria"></select>
+        </label>
+        <button id="ccOff" class="pill" type="button"><svg class="ic"><use href="#i-cc"/></svg><span id="ccTxt" data-i18n="subtitles">Subtitles</span></button>
+      </div>
+      <div id="remoteRow" class="extras owner-only">
+        <button id="remoteBtn" class="pill" type="button"><svg class="ic"><use href="#i-remote"/></svg><span data-i18n="remote">Remote</span></button>
+      </div>
+      <div id="upnext" class="upnext"></div>
+    </div>
+  </section>
+
+  <!-- Queue -->
+  <section id="v-queue" class="view">
+    <div class="vhead">
+      <h2><span data-i18n="queue_title">Queue</span> <span id="qCount" class="count"></span></h2>
+      <div class="inline-btns">
+        <button id="qLists" class="btn ghost small owner-only" type="button" data-i18n="playlists">Playlists</button>
+        <button id="qClear" class="btn ghost small limited-hide" type="button" data-i18n="clear">Clear</button>
+      </div>
+    </div>
+    <!-- What happens when the queue ends: both settings in the same place. -->
+    <div class="endq owner-only">
+      <label class="switch-row">
+        <span><svg class="ic"><use href="#i-radio"/></svg> <span data-i18n="radio_mode">Radio mode</span><small data-i18n="radio_desc">When the queue ends, similar songs are added automatically.</small></span>
+        <input type="checkbox" data-set="radio">
+      </label>
+      <label id="autoplayRow" class="switch-row">
+        <span><svg class="ic"><use href="#i-tv"/></svg> <span data-i18n="tv_autoplay">TV autoplay</span><small id="autoplayHint"></small></span>
+        <input type="checkbox" id="tvAutoplay" disabled>
+      </label>
+    </div>
+    <div id="guestRadio" class="hint guest-only hidden"><svg class="ic sm"><use href="#i-radio"/></svg> <span data-i18n="guest_radio_on">Radio mode on: the music goes on after the queue.</span></div>
+    <div id="qHistToggle"></div>
+    <div id="qHist" class="list"></div>
+    <div id="qCur" class="list"></div>
+    <div id="qUp" class="list"></div>
+  </section>
+
+  <!-- Search -->
+  <section id="v-search" class="view">
+    <div class="sbar-wrap">
+      <form id="sForm" class="sbar" autocomplete="off" role="search">
+        <button class="sgo" type="submit" data-i18n-attr="aria-label:search_aria"><svg class="ic"><use href="#i-search"/></svg></button>
+        <input id="sq" type="search" enterkeyhint="search" data-i18n-attr="placeholder:search_ph" autocomplete="off" aria-autocomplete="list" aria-controls="sSug">
+        <button id="sClear" class="ib hidden" type="button" data-i18n-attr="aria-label:clear_aria"><svg class="ic"><use href="#i-close"/></svg></button>
+      </form>
+    </div>
+    <div id="sSug" class="sug" role="listbox" data-i18n-attr="aria-label:suggestions_aria"></div>
+    <div class="sres">
+      <div class="legend">
+        <span class="limited-hide"><svg class="ic"><use href="#i-play"/></svg> <span data-i18n="legend_now">now</span></span>
+        <span class="limited-hide"><svg class="ic"><use href="#i-playnext"/></svg> <span data-i18n="legend_next">next</span></span>
+        <span><svg class="ic"><use href="#i-plus"/></svg> <span data-i18n="legend_end">at the end</span></span>
+      </div>
+      <p class="hint tip" data-i18n="tip_playlist">Tip: paste a YouTube playlist link to add all its videos.</p>
+      <p id="limitedHint" class="hint guest-only hidden" data-i18n="limited_hint">The host limited guests: you can add songs at the end of the queue and remove yours.</p>
+      <div id="sResults" class="list"></div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section id="v-tv" class="view">
+    <h2 data-i18n="my_tvs">My TVs</h2>
+    <div id="tvList" class="list"></div>
+    <div id="remotes" class="remotes hidden"></div>
+    <button id="addTvBtn" class="btn ghost add-tv hidden" type="button"><svg class="ic"><use href="#i-plus"/></svg> <span data-i18n="add_tv">Add a TV</span></button>
+
+    <!-- Add a TV: open by default while there is none. -->
+    <div id="addTv" class="card">
+      <div class="vhead"><b data-i18n="add_tv">Add a TV</b><button id="addTvClose" class="ib hidden" type="button" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+      <p class="hint" data-i18n="pair_hint">On the TV, open the YouTube app → Settings → “Link with TV code”, then type the code here.</p>
+      <form id="pairForm" class="searchbar" autocomplete="off">
+        <input id="pairCode" inputmode="numeric" placeholder="123 456 789 012">
+        <button class="btn" type="submit" data-i18n="pair">Pair</button>
+      </form>
+      <p class="hint" data-i18n="disc_hint">Or, with Fire TV and Android TV, while the YouTube app is open on the TV:</p>
+      <button id="discBtn" class="btn ghost" type="button" data-i18n="disc_btn">Search the Wi-Fi</button>
+      <div id="discList" class="list"></div>
+    </div>
+
+    <div id="battery" class="card hidden">
+      <b data-i18n="battery_title">Keep the connection with the screen off</b>
+      <p class="hint" data-i18n="battery_desc">Let YTubeLink run in the background without battery restrictions.</p>
+      <button id="batteryBtn" class="btn" type="button" data-i18n="allow">Allow</button>
+    </div>
+
+    <div id="party" class="card party-card">
+      <b data-i18n="party_title">Party mode</b>
+      <p class="hint" data-i18n="party_desc">Your friends scan a QR code and control the music from their phone.</p>
+      <div id="partyOn" class="hidden">
+        <div id="partyQr" class="qr"></div>
+        <div id="partyUrl" class="purl"></div>
+        <div class="inline-btns center">
+          <button id="partyShare" class="btn small hidden" type="button" data-i18n="share_link">Share the link</button>
+          <button id="partyCopy" class="btn ghost small" type="button" data-i18n="copy_link">Copy the link</button>
+        </div>
+        <p class="hint" data-i18n-html="party_wifi_hint"></p>
+        <p class="hint" data-i18n-html="party_chrome_hint"></p>
+      </div>
+      <label class="switch-row">
+        <span><span data-i18n="fair_queue">Fair queue</span><small data-i18n="fair_desc">Songs added “at the end” take turns between people.</small></span>
+        <input type="checkbox" data-set="fair">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="guest_rights">Guest rights</span><small data-i18n="guest_rights_desc">“Add only”: at the end of the queue, and remove their own songs.</small></span>
+        <select data-set="guestPerm">
+          <option value="all" data-i18n="perm_all">Everything</option>
+          <option value="add" data-i18n="perm_add">Add only</option>
+        </select>
+      </label>
+      <p id="partyErr" class="hint err hidden"></p>
+      <button id="partyBtn" class="btn" type="button" data-i18n="party_start">Start party mode</button>
+    </div>
+
+    <div class="card">
+      <b data-i18n="options">Options</b>
+      <label class="switch-row">
+        <span><span data-i18n="language">Language</span><small data-i18n="language_desc">Language of the app.</small></span>
+        <select data-set="lang">
+          <option value="auto" data-i18n="language_auto">Phone language</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+        </select>
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="skip_nonmusic">Skip non-music parts</span><small data-i18n="skip_nonmusic_desc">With SponsorBlock: spoken intros, closing sketches of music videos…</small></span>
+        <input type="checkbox" data-set="sponsorBlock">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="no_captions">Always without subtitles</span><small data-i18n="no_captions_desc">Turns subtitles off for every video.</small></span>
+        <input type="checkbox" data-set="noCaptions">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="relaunch">Relaunch YouTube on the TV</span><small data-i18n="relaunch_desc">If the TV’s YouTube app is closed when you play a song.</small></span>
+        <input type="checkbox" data-set="autoLaunch">
+      </label>
+    </div>
+
+    <div class="card">
+      <b data-i18n="help">Help</b>
+      <p class="hint" data-i18n="help_share">From the YouTube app: tap “Share”, then “TV: play now”, “TV: play next” or “TV: add to the end”.</p>
+      <p class="hint" data-i18n="help_log">If something goes wrong, copy the technical log and send it for diagnosis.</p>
+      <div class="inline-btns">
+        <button id="logBtn" class="btn ghost small" type="button" data-i18n="show_log">Show the log</button>
+        <button id="logCopy" class="btn ghost small hidden" type="button" data-i18n="copy">Copy</button>
+      </div>
+      <textarea id="logBox" class="logbox hidden" readonly></textarea>
+    </div>
+    <p class="foot">YTubeLink <span id="ver"></span></p>
+  </section>
+</main>
+
+<div id="mini" class="mini hidden">
+  <img id="miniArt" alt="">
+  <div class="mtxt"><div id="miniTitle" class="t"></div><div id="miniSub" class="a"></div></div>
+  <button id="miniPlay" class="ib" type="button" data-i18n-attr="aria-label:play_pause"><svg class="ic"><use href="#i-play"/></svg></button>
+  <button id="miniNext" class="ib" type="button" data-i18n-attr="aria-label:next"><svg class="ic"><use href="#i-next"/></svg></button>
+  <div class="mprog"><div id="miniProg"></div></div>
+</div>
+
+<nav class="tabs">
+  <button data-v="now" class="active" type="button"><svg class="ic"><use href="#i-now"/></svg><span data-i18n="tab_now">Control</span></button>
+  <button data-v="queue" type="button"><svg class="ic"><use href="#i-queue"/></svg><span data-i18n="tab_queue">Queue</span></button>
+  <button data-v="search" type="button"><svg class="ic"><use href="#i-search"/></svg><span data-i18n="tab_search">Search</span></button>
+  <button data-v="tv" class="owner-only" type="button"><svg class="ic"><use href="#i-settings"/></svg><span data-i18n="tab_settings">Settings</span></button>
+</nav>
+
+<div id="nameBox" class="modal hidden">
+  <form id="nameForm" class="sheet" autocomplete="off">
+    <b data-i18n="welcome">Welcome to the party 🎶</b>
+    <p class="hint" data-i18n="name_hint">Pick a nickname: it will show next to the songs you add.</p>
+    <input id="nameInput" maxlength="24" data-i18n-attr="placeholder:name_ph" enterkeyhint="done">
+    <button class="btn" type="submit" data-i18n="lets_go">Let’s go</button>
+  </form>
+</div>
+
+<div id="listsBox" class="modal hidden">
+  <div class="sheet lists-sheet">
+    <div class="vhead"><b data-i18n="my_playlists">My playlists</b><button id="listsClose" class="ib" type="button" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <form id="listSaveForm" class="searchbar" autocomplete="off">
+      <input id="listName" maxlength="40" data-i18n-attr="placeholder:list_name_ph">
+      <button class="btn" type="submit" data-i18n="save_queue">Save the queue</button>
+    </form>
+    <div id="listsList" class="list"></div>
+  </div>
+</div>
+
+<!-- Remote: panel sliding up from the bottom, opened from the Control tab. -->
+<div id="remoteBox" class="modal bottom hidden">
+  <div class="sheet remote-sheet">
+    <div class="vhead"><b data-i18n="remote">Remote</b><button id="remoteClose" class="ib" type="button" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <p class="hint" data-i18n="remote_hint">To move around the TV’s YouTube app: close a window, pick a button…</p>
+    <div id="dpad" class="dpad">
+      <button class="dk up" type="button" data-key="UP" data-i18n-attr="aria-label:dpad_up"><svg class="ic"><use href="#i-up"/></svg></button>
+      <button class="dk left" type="button" data-key="LEFT" data-i18n-attr="aria-label:dpad_left"><svg class="ic"><use href="#i-up"/></svg></button>
+      <button class="dk ok" type="button" data-key="ENTER" aria-label="OK">OK</button>
+      <button class="dk right" type="button" data-key="RIGHT" data-i18n-attr="aria-label:dpad_right"><svg class="ic"><use href="#i-up"/></svg></button>
+      <button class="dk down" type="button" data-key="DOWN" data-i18n-attr="aria-label:dpad_down"><svg class="ic"><use href="#i-up"/></svg></button>
+      <button class="dk back" type="button" data-key="BACK" data-i18n-attr="aria-label:back"><svg class="ic"><use href="#i-back"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<div id="closedBox" class="modal hidden">
+  <div class="sheet">
+    <b data-i18n="access_closed">Access closed</b>
+    <p id="closedText" class="hint" data-i18n="closed_text">Party mode ended or was restarted. Scan the QR code again.</p>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

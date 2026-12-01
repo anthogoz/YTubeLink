@@ -92,6 +92,12 @@ function hslToRgb(h, s, l) {
   };
   return [f(0), f(8), f(4)];
 }
+// Relative luminance (WCAG) of a colour [r, g, b] in 0…1.
+function luminance(rgb) {
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+}
+const ACC_MIN_LUM = 0.28;
 let accHex = null;
 function setAccent(hex) {
   const key = hex || '';
@@ -104,12 +110,21 @@ function setAccent(hex) {
     return;
   }
   const [h, s0, l0] = rgbToHsl(...[1, 3, 5].map((i) => parseInt(key.slice(i, i + 2), 16) / 255));
-  const rgb = hslToRgb(h, Math.min(0.9, Math.max(0.5, s0)), Math.min(0.68, Math.max(0.58, l0)));
-  const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+  const sat = Math.min(0.9, Math.max(0.5, s0));
+  // HSL lightness doesn't match what the eye sees: at the same lightness a
+  // purple or a blue looks much darker than a yellow. So the colour is
+  // lightened until its real luminance reaches ACC_MIN_LUM (like the default
+  // red): about 4.5:1 or more on the dark background, readable as text.
+  let l = Math.min(0.68, Math.max(0.58, l0));
+  let rgb = hslToRgb(h, sat, l);
+  while (luminance(rgb) < ACC_MIN_LUM && l < 0.9) {
+    l += 0.01;
+    rgb = hslToRgb(h, sat, l);
+  }
   root.setProperty('--acc', 'rgb(' + rgb.map((c) => Math.round(c * 255)).join(', ') + ')');
-  // Text on the accent (buttons): dark if the accent is light (yellow, green…).
-  root.setProperty('--on-acc', lum > 0.3 ? '#111216' : '#fff');
+  // Text on the accent (buttons): whichever of dark or white reads better.
+  const lum = luminance(rgb);
+  root.setProperty('--on-acc', (lum + 0.05) / 0.056 > 1.05 / (lum + 0.05) ? '#111216' : '#fff');
 }
 
 function fmt(seconds) {

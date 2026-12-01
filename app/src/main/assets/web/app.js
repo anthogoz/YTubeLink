@@ -372,7 +372,8 @@ function renderNow() {
   $('#bMute').classList.toggle('on', muted);
   $('#muteTxt').textContent = muted ? t('muted') : t('mute');
   $('#bMute').setAttribute('aria-label', muted ? t('unmute_aria') : t('mute_aria'));
-  const sp = p.speed || 1;
+  // While the TV is asked, show the chosen speed; then the TV's real one.
+  const sp = Date.now() < speedHold ? speedWanted : (p.speed || 1);
   $('#speedPill').classList.toggle('on', sp !== 1);
   $('#speedTxt').textContent = fmtSpeed(sp);
   if (Date.now() > speedHold) $('#speed').value = String(sp);
@@ -422,6 +423,7 @@ function setHtml(el, html, anim) {
 }
 
 let speedHold = 0; // while the speed changes, don't overwrite the choice
+let speedWanted = 1;
 
 // The mini player is the way to the Control screen: shown on every tab as
 // soon as there is a TV (or something playing), even when nothing plays.
@@ -851,11 +853,15 @@ $('#bMute').addEventListener('click', () => {
   const wasMuted = !!S && (S.pb.muted || S.pb.vol === 0);
   act('control', { action: 'mute' }, wasMuted ? t('sound_back') : t('sound_off'));
 });
-$('#speed').addEventListener('change', (e) => {
+$('#speed').addEventListener('change', async (e) => {
   const value = Number(e.target.value);
-  speedHold = Date.now() + 2000;
-  if (S) { S.pb.pos = posNow(); recvAt = performance.now(); S.pb.speed = value; renderNow(); }
-  act('control', { action: 'speed', value }, t('speed_set', { x: fmtSpeed(value) }));
+  speedWanted = value;
+  speedHold = Date.now() + 8000;
+  if (S) renderNow();
+  // The app waits for the TV's answer: an error if it ignored the speed.
+  await act('control', { action: 'speed', value }, t('speed_set', { x: fmtSpeed(value) }));
+  speedHold = 0;
+  schedule(0);
 });
 $('#tvAutoplay').addEventListener('change', (e) => {
   autoplayHold = Date.now() + 2000;

@@ -78,6 +78,10 @@ input:not([type=range]):not([type=checkbox]), select, textarea:not(.logbox) { fo
 body[data-view="now"] .top .now-only { display: grid; }
 #playerClose { margin-left: -10px; }
 body[data-view="now"] .brand-name { display: none; } /* room for the chips on small phones */
+/* App logo (the white pictogram of the icon), drawn in the text colour. */
+.brand-name { display: flex; align-items: center; gap: 8px; }
+.brand-name .logo { width: 26px; height: 22px; flex: none; }
+@media (max-width: 389px) { .brand-text { display: none; } } /* small phones: the logo alone */
 #playerClose .ic { transform: rotate(180deg); }
 body[data-view="now"] { --tabs-h: 0px; }
 body[data-view="now"] .tabs { display: none; }

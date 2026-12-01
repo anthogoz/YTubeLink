@@ -24,6 +24,7 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -218,12 +219,16 @@ object Core : LoungeClient.Listener {
         for (item in items) if (item.title.isEmpty()) resolveMeta(item.videoId)
         registerNetworkCallback()
         timer.scheduleWithFixedDelay({
-            try {
-                sbTick()
-                ccTick()
-                repeatTick()
-            } catch (e: Exception) {
-                Journal.log(TAG, "SponsorBlock: ${e.message}")
+            for ((name, tick) in listOf<Pair<String, () -> Unit>>(
+                "SponsorBlock" to ::sbTick,
+                "subtitles" to ::ccTick,
+                "repeat" to ::repeatTick,
+            )) {
+                try {
+                    tick()
+                } catch (e: Exception) {
+                    Journal.log(TAG, "$name: ${e.message}")
+                }
             }
         }, 2, 1, TimeUnit.SECONDS)
         // New version on GitHub? Soon after startup, then regularly.
@@ -939,6 +944,7 @@ object Core : LoungeClient.Listener {
     /** The video that follows the current one, according to the repeat mode. */
     private fun nextIndex(): Int? = when {
         current < 0 -> null
+        repeatsSong() -> null // no "next" on the TV: we start the song again ourselves
         current + 1 < items.size -> current + 1
         Settings.repeat == "all" && items.size > 1 -> 0
         else -> null
@@ -1059,24 +1065,36 @@ object Core : LoungeClient.Listener {
     fun setRepeat(mode: String): String {
         val message = Settings.set("repeat", mode)
         synchronized(this) {
+            Journal.log(TAG, "repeat: ${Settings.repeat} (${items.size} videos, current ${current + 1})")
             syncNext()
             changed()
         }
         return message
     }
 
+    /** The current song plays again: "repeat this song", or "repeat the queue" with a single song. */
+    private fun repeatsSong(): Boolean = Settings.repeat == "one" || (Settings.repeat == "all" && items.size == 1)
+
     private var repeatSeekAt = 0L
+    private var repeatSyncAt = 0L
 
     /**
-     * Every second, with "repeat this song": just before the end, back to the
-     * start (so the TV never moves on to the next video or its autoplay).
+     * Every second, while a song repeats: shortly before its end, ask the TV
+     * where it really is (our position is an estimate), then just before the
+     * end go back to the start. If it is missed anyway, onNowPlaying and
+     * endCheck catch the TV moving on or stopping.
      */
     @Synchronized
     private fun repeatTick() {
-        if (Settings.repeat != "one" || pb.state != 1 || external || pb.duration <= 0) return
+        if (!repeatsSong() || pb.state != 1 || external || pb.duration <= 0) return
         val item = items.getOrNull(current) ?: return
         if (item.videoId != pb.videoId || now() - repeatSeekAt < 5000) return
-        if (pb.duration - pb.positionNow() > 1.3) return
+        val left = pb.duration - pb.positionNow()
+        if (left in 2.5..12.0 && now() - repeatSyncAt > 8000) {
+            repeatSyncAt = now()
+            lounge.command("getNowPlaying")
+        }
+        if (left > 2.0) return
         repeatSeekAt = now()
         Journal.log(TAG, "repeat: back to the start of the song")
         seek(0.0)
@@ -1223,8 +1241,10 @@ object Core : LoungeClient.Listener {
 
     @Synchronized
     fun next() {
-        if (current + 1 < items.size) {
-            playIndex(current + 1, 0.0)
+        // At the end of the queue with "repeat the queue": back to the first song.
+        val n = if (current + 1 < items.size) current + 1 else if (Settings.repeat == "all" && items.isNotEmpty() && !external) 0 else -1
+        if (n >= 0) {
+            playIndex(n, 0.0)
             saveQueue()
             changed()
         } else if (external) {
@@ -1307,14 +1327,36 @@ object Core : LoungeClient.Listener {
 
     private val SPEEDS = listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 
+    private var speedLatch: CountDownLatch? = null // waiting for the TV's answer (setSpeed)
+
+    /**
+     * Asks the TV for a speed and waits for its answer (onPlaybackSpeedChanged,
+     * 4 s at most): some TVs, like youtube.com/tv, ignore it. Network wait:
+     * outside the lock. Returns the message, or throws if the TV didn't follow.
+     */
     /** Playback speed on the TV ("setPlaybackSpeed" command). */
-    @Synchronized
-    fun setSpeed(value: Double) {
-        if (activeTv() == null) throw IllegalArgumentException(I18n.t("no_tv"))
+    fun setSpeed(value: Double): String {
         val s = SPEEDS.minByOrNull { Math.abs(it - value) } ?: 1.0
-        lounge.command("setPlaybackSpeed", mapOf("playbackSpeed" to s.toString()))
-        applySpeed(s)
-        changed()
+        val latch = CountDownLatch(1)
+        synchronized(this) {
+            if (activeTv() == null) throw IllegalArgumentException(I18n.t("no_tv"))
+            if (Math.abs(pb.speed - s) < 0.01) return I18n.t("speed_changed", speedLabel(s))
+            speedLatch = latch
+            lounge.command("setPlaybackSpeed", mapOf("playbackSpeed" to s.toString()))
+        }
+        val answered = latch.await(4, TimeUnit.SECONDS)
+        synchronized(this) {
+            speedLatch = null
+            if (Math.abs(pb.speed - s) < 0.01) return I18n.t("speed_changed", speedLabel(s))
+            Journal.log(TAG, "speed: the TV didn't take ${s}x (" + (if (answered) "it answered ${pb.speed}x" else "no answer") + ")")
+            changed()
+        }
+        throw IllegalArgumentException(I18n.t("speed_unsupported"))
+    }
+
+    private fun speedLabel(s: Double): String {
+        val txt = if (s % 1.0 == 0.0) s.toInt().toString() else s.toString()
+        return (if (I18n.lang() == "fr") txt.replace('.', ',') else txt) + "\u00d7"
     }
 
     private fun applySpeed(s: Double) {
@@ -1378,6 +1420,7 @@ object Core : LoungeClient.Listener {
                     applySpeed(s)
                     lounge.command("getNowPlaying") // to resync the position
                 }
+                speedLatch?.countDown() // the TV answered (setSpeed)
                 changed()
             }
             "onAutoplayModeChanged" -> {
@@ -1504,6 +1547,8 @@ object Core : LoungeClient.Listener {
     private fun onNowPlaying(d: JSONObject?) {
         nowKnown = true
         val vid = d?.optString("videoId")?.ifEmpty { null }
+        val prevVid = pb.videoId
+        val prevLeft = if (pb.duration > 0) pb.duration - pb.positionNow() else Double.MAX_VALUE
         if (d != null) applyPlayback(d)
         if (vid == null) {
             if (pendingVideo == null || now() > pendingUntil) {
@@ -1524,6 +1569,18 @@ object Core : LoungeClient.Listener {
             } else {
                 pendingVideo = null
             }
+        }
+        // Repeating a song but the TV went on to something else at its end
+        // (its next video or its autoplay): back to the song.
+        val looping = items.getOrNull(current)
+        if (pending == null && looping != null && repeatsSong() && prevVid == looping.videoId &&
+            vid != prevVid && prevLeft < 10
+        ) {
+            Journal.log(TAG, "repeat: the TV went on to $vid, back to the song")
+            playIndex(current, 0.0)
+            saveQueue()
+            changed()
+            return
         }
         pb.videoId = vid
         when {
@@ -1604,7 +1661,8 @@ object Core : LoungeClient.Listener {
     private fun endCheck(videoId: String?) {
         if (pb.state != 0 || pb.videoId != videoId || external) return
         val ours = current in items.indices && items[current].videoId == videoId
-        val next = if (ours && Settings.repeat == "one") current else if (ours) nextIndex() else null
+        val next = if (ours && repeatsSong()) current else if (ours) nextIndex() else null
+        if (next != null && Settings.repeat != "off") Journal.log(TAG, "repeat: the TV stopped, playing item ${next + 1} again")
         if (next != null) {
             playIndex(next, 0.0)
             saveQueue()

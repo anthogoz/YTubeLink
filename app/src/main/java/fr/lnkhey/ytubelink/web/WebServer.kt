@@ -174,6 +174,7 @@ class WebServer(
                 // "cc" answers with a message (language turned on, or no subtitles).
                 if (b.optString("action") == "cc") return ok(Core.captionsToggle())
                 if (b.optString("action") == "repeat") return ok(Core.setRepeat(b.optString("value")))
+                if (b.optString("action") == "speed") return ok(Core.setSpeed(b.optDouble("value", 1.0)))
                 control(b)
                 ok()
             }
@@ -316,7 +317,6 @@ class WebServer(
             "voldown" -> Core.volumeStep(-5)
             "ccoff" -> Core.captionsOff()
             "mute" -> Core.toggleMute()
-            "speed" -> Core.setSpeed(b.optDouble("value", 1.0))
             "skipad" -> Core.skipAd()
             else -> throw IllegalArgumentException(I18n.t("unknown_action"))
         }

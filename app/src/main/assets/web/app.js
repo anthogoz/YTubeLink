@@ -1455,16 +1455,28 @@ window.ytlBack = () => {
   const open = BACK_MODALS.map((s) => $(s)).find((m) => m && !m.classList.contains('hidden'));
   if (open) { open.classList.add('hidden'); return true; }
   // Then, like music apps: the player closes, the other tabs go back to the
-  // Queue (the home tab), and from the Queue the app goes to the background.
+  // Queue (the home tab).
   if (view === 'now') { closePlayer(); return true; }
   if (view !== 'queue') { showView('queue'); return true; }
-  return false;
+  // On the Queue, like TikTok: a 1st "back" only warns, a 2nd one within
+  // 2.5 s leaves (the app goes to the background, the guest leaves the page).
+  if (exitArmed()) return false;
+  backAt = Date.now();
+  toast(t('back_again'));
+  syncBack();
+  setTimeout(syncBack, EXIT_WINDOW + 50); // the warning is over: "back" warns again
+  return true;
 };
+const EXIT_WINDOW = 2500;
+let backAt = 0;
+const exitArmed = () => Date.now() - backAt < EXIT_WINDOW;
 
 // Does "back" still have something to do in the page (a window, the player,
 // a tab other than the Queue)?
+// On the Queue, "back" is needed for the "press again to exit" warning,
+// except right after it, so that the 2nd "back" really leaves.
 function backNeeded() {
-  return view !== 'queue' || BACK_MODALS.some((s) => { const m = $(s); return m && !m.classList.contains('hidden'); });
+  return view !== 'queue' || !exitArmed() || BACK_MODALS.some((s) => { const m = $(s); return m && !m.classList.contains('hidden'); });
 }
 let backPushed = false;
 let backSent = null;

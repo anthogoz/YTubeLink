@@ -17,11 +17,11 @@ const I18N = {
     me_chip_aria: 'Change nickname',
     tv_pair: 'Pair a TV',
     no_tv_short: 'No TV',
-    tab_now: 'Control',
+    close_player: 'Close the player',
     tab_queue: 'Queue',
     tab_search: 'Search',
     tab_settings: 'Settings',
-    // Control tab
+    // Control screen
     nothing_playing: 'Nothing playing',
     from_radio: 'Suggested by the radio',
     from_autoplay: 'Started by the TV’s autoplay',
@@ -226,7 +226,7 @@ const I18N = {
     me_chip_aria: 'Changer de pseudo',
     tv_pair: 'Associer une TV',
     no_tv_short: 'Pas de TV',
-    tab_now: 'Contrôle',
+    close_player: 'Fermer le lecteur',
     tab_queue: 'File',
     tab_search: 'Rechercher',
     tab_settings: 'Paramètres',

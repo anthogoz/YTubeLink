@@ -35,7 +35,6 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
   <symbol id="i-artist" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
   <symbol id="i-verified" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
-  <symbol id="i-now" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5-6 4.5z"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
   <symbol id="i-fill" viewBox="0 0 24 24"><path d="M5 15h2V8.41L18.59 20 20 18.59 8.41 7H15V5H5z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
@@ -47,7 +46,7 @@
 </svg>
 
 <header class="top">
-  <div class="brand">YTubeLink</div>
+  <div class="brand"><button id="playerClose" class="ib now-only" type="button" data-i18n-attr="aria-label:close_player"><svg class="ic"><use href="#i-up"/></svg></button><span class="brand-name">YTubeLink</span></div>
   <div class="chips">
     <button id="partychip" class="chip party hidden" type="button" data-i18n-attr="aria-label:party_chip_aria"><svg class="ic"><use href="#i-party"/></svg><span data-i18n="party_chip">Party</span></button>
     <button id="mechip" class="chip me hidden" type="button" data-i18n-attr="aria-label:me_chip_aria"><span id="mename"></span></button>
@@ -56,7 +55,7 @@
 </header>
 
 <main>
-  <!-- Control -->
+  <!-- Control: full-screen player, opened from the mini player (no tab). -->
   <section id="v-now" class="view active">
     <div id="banner" class="banner hidden"><span id="bannerText"></span><button id="bannerBtn" class="btn small" type="button"></button></div>
     <div class="player">
@@ -257,7 +256,6 @@
 </div>
 
 <nav class="tabs">
-  <button data-v="now" class="active" type="button"><svg class="ic"><use href="#i-now"/></svg><span data-i18n="tab_now">Control</span></button>
   <button data-v="queue" type="button"><svg class="ic"><use href="#i-queue"/></svg><span data-i18n="tab_queue">Queue</span></button>
   <button data-v="search" type="button"><svg class="ic"><use href="#i-search"/></svg><span data-i18n="tab_search">Search</span></button>
   <button data-v="tv" class="owner-only" type="button"><svg class="ic"><use href="#i-settings"/></svg><span data-i18n="tab_settings">Settings</span></button>
@@ -292,7 +290,7 @@
   </div>
 </div>
 
-<!-- Remote: panel sliding up from the bottom, opened from the Control tab. -->
+<!-- Remote: panel sliding up from the bottom, opened from the Control screen. -->
 <div id="remoteBox" class="modal bottom hidden">
   <div class="sheet remote-sheet">
     <div class="vhead"><b data-i18n="remote">Remote</b><button id="remoteClose" class="ib" type="button" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>

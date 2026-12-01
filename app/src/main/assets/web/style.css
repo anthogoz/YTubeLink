@@ -72,7 +72,17 @@ input:not([type=range]):not([type=checkbox]), select, textarea:not(.logbox) { fo
   background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   border-bottom: 1px solid var(--line);
 }
-.brand { font-weight: 800; font-size: 17px; letter-spacing: -.02em; }
+.brand { font-weight: 800; font-size: 17px; letter-spacing: -.02em; display: flex; align-items: center; gap: 4px; }
+/* Control screen: full screen, without the tab bar; a chevron closes it. */
+.top .now-only { display: none; }
+body[data-view="now"] .top .now-only { display: grid; }
+#playerClose { margin-left: -10px; }
+body[data-view="now"] .brand-name { display: none; } /* room for the chips on small phones */
+#playerClose .ic { transform: rotate(180deg); }
+body[data-view="now"] { --tabs-h: 0px; }
+body[data-view="now"] .tabs { display: none; }
+.mini.idle img, .mini.idle .mprog, .mini.idle #miniNext { display: none; }
+.mini.idle { padding-left: 16px; }
 .chip {
   display: flex; align-items: center; gap: 8px; max-width: 62%;
   padding: 6px 12px; border-radius: 999px; background: var(--panel2); font-size: 13px;
@@ -467,6 +477,9 @@ body.kbd .tabs, body.kbd .mini { display: none; }
 /* Tab change: the page fades in, rising a little. */
 .view.active { animation: view-in .26s var(--ease); }
 @keyframes view-in { from { opacity: 0; transform: translateY(8px); } }
+/* The player rises from the mini player. */
+#v-now.active { animation: player-up .34s var(--ease); }
+@keyframes player-up { from { opacity: 0; transform: translateY(40px); } }
 
 /* Blocks that appear: banner, add a TV, QR code, log… */
 .banner, #addTv, #partyOn, #logBox, .remotes, #battery { animation: drop-in .26s var(--ease); }

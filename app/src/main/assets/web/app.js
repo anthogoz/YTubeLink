@@ -392,14 +392,18 @@ function setHtml(el, html, anim) {
 
 let speedHold = 0; // while the speed changes, don't overwrite the choice
 
+// The mini player is the way to the Control screen: shown on every tab as
+// soon as there is a TV (or something playing), even when nothing plays.
 function renderMini() {
-  const show = view !== 'now' && !!S && !!S.now.videoId;
+  const vid = S && S.now.videoId;
+  const show = view !== 'now' && !!S && (!!S.tv || !!vid);
   $('#mini').classList.toggle('hidden', !show);
   document.body.classList.toggle('with-mini', show);
   if (!show) return;
-  fadeImg($('#miniArt'), thumb(S.now.videoId));
-  $('#miniTitle').textContent = S.now.title || t('youtube_video');
-  $('#miniSub').textContent = S.now.author || (S.tv ? S.tv.name : '');
+  $('#mini').classList.toggle('idle', !vid);
+  fadeImg($('#miniArt'), vid ? thumb(vid) : '');
+  $('#miniTitle').textContent = vid ? (S.now.title || t('youtube_video')) : t('nothing_playing');
+  $('#miniSub').textContent = (vid && S.now.author) || (S.tv ? S.tv.name : '');
   setIcon($('#miniPlay'), isBusy() ? 'pause' : 'play');
 }
 
@@ -596,10 +600,12 @@ setInterval(() => {
 // Each tab gets back where it was left (search results, for instance, when
 // coming back from the queue).
 const scrollMem = {};
+let lastTab = 'queue'; // tab to go back to when the player is closed
 function showView(name) {
   if (name === view) return;
   scrollMem[view] = window.scrollY;
   view = name;
+  if (name !== 'now') lastTab = name;
   document.body.dataset.view = name; // the blurred background is only fully visible on "Control"
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'v-' + name));
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.v === name));
@@ -640,6 +646,7 @@ $('#bNext').addEventListener('click', () => act('control', { action: 'next' }));
 $('#miniNext').addEventListener('click', () => act('control', { action: 'next' }));
 $('#bPrev').addEventListener('click', () => act('control', { action: 'prev' }));
 $('#mini').addEventListener('click', (e) => { if (!e.target.closest('button')) showView('now'); });
+$('#playerClose').addEventListener('click', () => showView(lastTab));
 $('#upnext').addEventListener('click', (e) => {
   if (!e.target.closest('#goSearch')) return;
   showView('search');
@@ -1167,7 +1174,7 @@ $('#partyCopy').addEventListener('click', async () => {
 
 // --------------------------------------------------------------- remote
 
-// Remote: panel opened from the Control tab.
+// Remote: panel opened from the Control screen.
 const remoteBox = $('#remoteBox');
 $('#remoteBtn').addEventListener('click', () => remoteBox.classList.remove('hidden'));
 $('#remoteClose').addEventListener('click', () => remoteBox.classList.add('hidden'));
@@ -1177,9 +1184,10 @@ remoteBox.addEventListener('click', (e) => { if (e.target === remoteBox) remoteB
 // window. Returns false if there was nothing to close.
 window.ytlBack = () => {
   const open = ['#remoteBox', '#listsBox', '#recentBox'].map((s) => $(s)).find((m) => !m.classList.contains('hidden'));
-  if (!open) return false;
-  open.classList.add('hidden');
-  return true;
+  if (open) { open.classList.add('hidden'); return true; }
+  // From a tab, "back" returns to the Control screen; from there, the app goes to the background.
+  if (view !== 'now') { showView('now'); return true; }
+  return false;
 };
 
 $('#dpad').addEventListener('click', async (e) => {

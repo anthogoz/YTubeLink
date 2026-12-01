@@ -86,7 +86,7 @@ This file sums up the architecture, design choices and known pitfalls. The user-
 
 ## Android side
 
-- `MainActivity.kt`: WebView on the local server, edge to edge with system insets handled. The volume buttons control the TV. A `YTLNative` JS bridge handles the battery exemption, sharing and the version.
+- `MainActivity.kt`: WebView on the local server, edge to edge with system insets handled. No overscroll effect (`OVER_SCROLL_NEVER`, and `overscroll-behavior` in the CSS: Android's stretch pulled the whole page, bars included; windows use `contain` so their scrolling doesn't move the page). The volume buttons control the TV. A `YTLNative` JS bridge handles the battery exemption, sharing and the version.
 - `ShareActivity.kt` + three `activity-alias` (ShareNow, ShareNext, ShareEnd): the Share menu entries.
 - `PlaybackService.kt`: foreground service of type `mediaPlayback`. MediaSession for the lock screen, MediaStyle notification, and a partial wake lock while playing.
   - Volume buttons (`updateVolumeRouting`, checked again on every screen off/on/unlock): phone locked or screen off → `setPlaybackToRemote(VolumeProvider)`, they control the TV; unlocked → `setPlaybackToLocal`, they control the phone (otherwise Android gave them to the app everywhere as soon as the TV played). App open: `MainActivity.dispatchKeyEvent` sends them to the TV.

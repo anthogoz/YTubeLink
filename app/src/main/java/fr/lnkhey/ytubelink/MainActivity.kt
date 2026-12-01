@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
 import android.webkit.JsResult
@@ -66,6 +67,9 @@ class MainActivity : Activity() {
         root.setBackgroundColor(0xFF0F0F13.toInt())
         web = WebView(this)
         web.setBackgroundColor(0xFF0F0F13.toInt())
+        // No Android "stretch" at the end of a scroll: it stretched the whole
+        // page, header and tab bar included.
+        web.overScrollMode = View.OVER_SCROLL_NEVER
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.addJavascriptInterface(Bridge(), "YTLNative")

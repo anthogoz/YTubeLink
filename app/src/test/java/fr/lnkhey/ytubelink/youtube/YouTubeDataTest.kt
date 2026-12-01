@@ -54,6 +54,15 @@ class YouTubeDataTest {
     }
 
     @Test
+    fun networkCaptions() {
+        // Despacito: many subtitle languages.
+        val tracks = YouTubeData.captionTracks(http, "kJQP7kiw5Fk")
+        println("subtitles: ${tracks.size} tracks, ${tracks.take(5).map { it.code + "=" + it.name }}")
+        assertTrue(tracks.isNotEmpty())
+        assertTrue(YouTubeData.pickCaption(tracks, listOf("en")) != null)
+    }
+
+    @Test
     fun suggestionsParse() {
         val body = """["daft pu",["daft punk","Daft Punk"," daft punk get lucky ",""],[],{"google:suggestsubtypes":[[512]]}]"""
         assertEquals(listOf("daft punk", "daft punk get lucky"), YouTubeData.parseSuggestions(body))

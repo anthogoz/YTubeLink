@@ -270,8 +270,31 @@ function render() {
   renderMini();
   renderParty();
   renderSettings();
+  renderUpdate();
   renderGuestPerm();
 }
+
+// New version on GitHub: card at the top of Settings, dot on its tab, and a
+// toast once per version.
+function renderUpdate() {
+  const u = !GUEST && S.update;
+  document.body.classList.toggle('has-update', !!u);
+  $('#updateCard').classList.toggle('hidden', !u);
+  if (!u) return;
+  $('#updateTxt').textContent = t('update_desc', { v: u.version });
+  let seen = '';
+  try { seen = localStorage.getItem('ytlUpdSeen') || ''; } catch (e) { /* private browsing */ }
+  if (seen !== u.version) {
+    try { localStorage.setItem('ytlUpdSeen', u.version); } catch (e) { /* private browsing */ }
+    toast(t('update_toast', { v: u.version }));
+  }
+}
+$('#updateBtn').addEventListener('click', () => {
+  const u = S && S.update;
+  if (!u) return;
+  if (native && native.openUrl) native.openUrl(u.url); else window.open(u.url, '_blank');
+});
+$('#updCheck').addEventListener('click', () => act('update/check'));
 
 function renderTop() {
   const tv = S.tv;
@@ -644,7 +667,7 @@ volEl.addEventListener('change', () => {
 });
 $('#vDown').addEventListener('click', () => act('control', { action: 'voldown' }));
 $('#vUp').addEventListener('click', () => act('control', { action: 'volup' }));
-$('#ccOff').addEventListener('click', () => act('control', { action: 'ccoff' }, t('subtitles_off')));
+$('#ccOff').addEventListener('click', () => act('control', { action: 'cc' }));
 $('#bMute').addEventListener('click', () => {
   const wasMuted = !!S && (S.pb.muted || S.pb.vol === 0);
   act('control', { action: 'mute' }, wasMuted ? t('sound_back') : t('sound_off'));
@@ -801,10 +824,13 @@ $('#sForm').addEventListener('submit', (e) => { e.preventDefault(); runSearch();
 
 // After an addition, the icon turns into a green check mark for a moment.
 const MODE_ICON = { now: 'play', next: 'playnext', end: 'plus' };
-$('#sResults').addEventListener('click', async (e) => {
+$('#sResults').addEventListener('click', (e) => addFromRow(e, lastResults));
+
+// "Play now / next / at the end" buttons of a result row (search, history).
+async function addFromRow(e, list) {
   const btn = e.target.closest('[data-mode]');
   if (!btn || btn.disabled) return;
-  const r = lastResults[Number(btn.closest('.row').dataset.i)];
+  const r = list[Number(btn.closest('.row').dataset.i)];
   if (!r) return;
   const mode = btn.dataset.mode;
   const body = { input: r.input, mode };
@@ -818,6 +844,34 @@ $('#sResults').addEventListener('click', async (e) => {
   btn.classList.add('done');
   clearTimeout(btn.doneTimer);
   btn.doneTimer = setTimeout(() => { btn.innerHTML = icon(MODE_ICON[mode]); btn.classList.remove('done'); }, 1500);
+}
+
+// ------------------------------------------------------ recently played
+
+let recent = [];
+async function openRecent() {
+  $('#recentBox').classList.remove('hidden');
+  $('#recentList').innerHTML = skeleton();
+  try {
+    const j = await api('history');
+    recent = j.items.map((r) => Object.assign({ input: r.videoId }, r, { title: r.title || t('youtube_video') }));
+  } catch (err) {
+    recent = [];
+    toast(err.message, true);
+  }
+  $('#recentList').innerHTML = recent.length
+    ? recent.map(resultRow).join('')
+    : '<p class="hint">' + esc(t('recent_empty')) + '</p>';
+  $('#recentClear').classList.toggle('hidden', !recent.length);
+  cascade([...document.querySelectorAll('#recentList .row')]);
+}
+$('#qRecent').addEventListener('click', openRecent);
+$('#recentList').addEventListener('click', (e) => addFromRow(e, recent));
+$('#recentClose').addEventListener('click', () => $('#recentBox').classList.add('hidden'));
+$('#recentBox').addEventListener('click', (e) => { if (e.target.id === 'recentBox') $('#recentBox').classList.add('hidden'); });
+$('#recentClear').addEventListener('click', async () => {
+  if (!confirm(t('clear_history_confirm'))) return;
+  if (await act('history/clear')) openRecent();
 });
 
 // ------------------------------------------------ suggestions (autocomplete)
@@ -1122,7 +1176,7 @@ remoteBox.addEventListener('click', (e) => { if (e.target === remoteBox) remoteB
 // Android "back" button (called by the app): first closes the open panel or
 // window. Returns false if there was nothing to close.
 window.ytlBack = () => {
-  const open = ['#remoteBox', '#listsBox'].map((s) => $(s)).find((m) => !m.classList.contains('hidden'));
+  const open = ['#remoteBox', '#listsBox', '#recentBox'].map((s) => $(s)).find((m) => !m.classList.contains('hidden'));
   if (!open) return false;
   open.classList.add('hidden');
   return true;

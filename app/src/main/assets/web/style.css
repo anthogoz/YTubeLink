@@ -251,6 +251,10 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 .tabs button .ic { box-sizing: content-box; padding: 4px 18px; border-radius: 999px; }
 .tabs button.active { color: var(--text); font-weight: 650; }
 .tabs button.active .ic { color: var(--acc); background: var(--acc-soft); }
+/* New version available: small dot on the Settings tab. */
+.tabs button[data-v="tv"] { position: relative; }
+body.has-update .tabs button[data-v="tv"]::after { content: ""; position: absolute; top: 6px; left: calc(50% + 14px); width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 2px var(--surface); }
+.update-card { border-color: var(--acc-line); background: var(--acc-soft); }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--tabs-h) + var(--mini-h) + 16px + var(--safe-b));
@@ -265,6 +269,10 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 
 #discList { margin-top: 10px; }
 .inline-btns { display: flex; gap: 8px; }
+/* Queue header: title on one line, buttons a bit closer. */
+#v-queue > .vhead { flex-wrap: wrap; column-gap: 8px; }
+#v-queue > .vhead h2 { white-space: nowrap; }
+#v-queue > .vhead .inline-btns { gap: 4px; align-items: center; }
 .logbox {
   width: 100%; height: 260px; margin-top: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
   background: #0b0b0f; color: #c9c9d4; font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; resize: vertical;

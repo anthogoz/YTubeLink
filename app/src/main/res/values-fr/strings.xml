@@ -3,4 +3,5 @@
     <string name="share_now">TV : lire maintenant</string>
     <string name="share_next">TV : lire ensuite</string>
     <string name="share_end">TV : à la fin</string>
+    <string name="tile_label">TV lecture/pause</string>
 </resources>

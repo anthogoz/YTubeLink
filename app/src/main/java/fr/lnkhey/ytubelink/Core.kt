@@ -199,6 +199,8 @@ object Core : LoungeClient.Listener {
         val pollHttp = http.newBuilder().readTimeout(70, TimeUnit.SECONDS).build()
         Settings.load(file("settings.json"))
         SavedLists.load(file("playlists.json"))
+        History.load(file("history.json"))
+        recent.addAll(History.ids())
         loadTvs()
         loadQueue()
         lounge = LoungeClient(http, pollHttp, deviceId, "YTubeLink · " + Build.MODEL, this)
@@ -222,6 +224,10 @@ object Core : LoungeClient.Listener {
                 Journal.log(TAG, "SponsorBlock: ${e.message}")
             }
         }, 2, 1, TimeUnit.SECONDS)
+        // New version on GitHub? Soon after startup, then regularly.
+        timer.scheduleWithFixedDelay({
+            background.execute { Updates.autoCheck(http, appCtx) }
+        }, 20, 3600, TimeUnit.SECONDS)
     }
 
     /** Restarts the connection if it was stopped ("Quit" button). */
@@ -478,6 +484,7 @@ object Core : LoungeClient.Listener {
                             if (item.author.isEmpty()) item.author = meta.author
                         }
                     }
+                    History.fill(videoId, meta)
                     saveQueue()
                     changed()
                 }
@@ -628,10 +635,12 @@ object Core : LoungeClient.Listener {
         changed()
     }
 
-    private fun remember(videoId: String) {
-        recent.remove(videoId)
-        recent.addLast(videoId)
+    /** A video starts: for the radio (no repeats) and the history. */
+    private fun remember(item: QueueItem) {
+        recent.remove(item.videoId)
+        recent.addLast(item.videoId)
         while (recent.size > 100) recent.removeFirst()
+        History.add(item)
     }
 
     /** Called after a setting changed. */
@@ -706,13 +715,52 @@ object Core : LoungeClient.Listener {
 
     private var ccOffFor: String? = null // video for which subtitles were already turned off
     private var ccOffAt = 0L
+    private var ccWantedFor: String? = null // video whose subtitles the user turned on: leave them
+    private var ccLastLang = "" // last subtitle language seen on the TV, reused to turn them on
 
-    /** Turns off the subtitles of the current video ("CC" button). */
+    /** Turns off the subtitles of the current video. */
     @Synchronized
     fun captionsOff() {
         val vid = pb.videoId ?: throw IllegalArgumentException(I18n.t("nothing_playing"))
+        ccWantedFor = null
         sendCaptionsOff(vid)
         changed()
+    }
+
+    /**
+     * "CC" button: turns subtitles off if they are shown, otherwise on, in the
+     * first available language among the last one used, the app's and
+     * English. Returns the message to show. Network call: outside the lock.
+     */
+    fun captionsToggle(): String {
+        val (vid, shown, last) = synchronized(this) {
+            Triple(pb.videoId ?: throw IllegalArgumentException(I18n.t("nothing_playing")), pb.captions.isNotEmpty(), ccLastLang)
+        }
+        if (shown) {
+            captionsOff()
+            return I18n.t("subtitles_off")
+        }
+        val wanted = listOf(last, I18n.lang(), I18n.appLang(), "en").filter { it.isNotEmpty() }
+        val tracks = try {
+            YouTubeData.captionTracks(http, vid)
+        } catch (e: Exception) {
+            Journal.log(TAG, "subtitle list: ${e.message}")
+            null
+        }
+        if (tracks != null && tracks.isEmpty()) throw IllegalArgumentException(I18n.t("no_subtitles"))
+        val pick = tracks?.let { YouTubeData.pickCaption(it, wanted) }
+        val code = pick?.code ?: wanted.first()
+        val name = pick?.name ?: code
+        synchronized(this) {
+            if (pb.videoId != vid) return I18n.t("nothing_playing")
+            Journal.log(TAG, "subtitles on: $code (${tracks?.size ?: "?"} tracks)")
+            lounge.command("setSubtitlesTrack", linkedMapOf("videoId" to vid, "languageCode" to code))
+            ccWantedFor = vid
+            pb.captions = code
+            pb.captionsName = name
+            changed()
+        }
+        return I18n.t("subtitles_on", name)
     }
 
     private fun sendCaptionsOff(vid: String) {
@@ -731,7 +779,7 @@ object Core : LoungeClient.Listener {
     private fun ccTick() {
         if (!Settings.noCaptions || !loungeConnected) return
         val vid = pb.videoId ?: return
-        if (vid == ccOffFor || pb.state != 1) return
+        if (vid == ccOffFor || vid == ccWantedFor || pb.state != 1) return
         if (pb.positionNow() < 1.0) return
         Journal.log(TAG, "subtitles turned off for the new video")
         sendCaptionsOff(vid)
@@ -743,7 +791,8 @@ object Core : LoungeClient.Listener {
         val vid = d?.optString("videoId")?.ifEmpty { null } ?: pb.videoId
         pb.captions = lang
         pb.captionsName = if (lang.isEmpty()) "" else d?.optString("languageName").orEmpty().ifEmpty { lang }
-        if (lang.isNotEmpty() && Settings.noCaptions && vid != null && vid == pb.videoId) {
+        if (lang.isNotEmpty()) ccLastLang = lang
+        if (lang.isNotEmpty() && Settings.noCaptions && vid != null && vid == pb.videoId && vid != ccWantedFor) {
             // Known bug: subtitles come back by themselves. Turn them off again,
             // without looping if the TV insists (once every 3 s at most).
             if (now() - ccOffAt > 3000) {
@@ -873,7 +922,7 @@ object Core : LoungeClient.Listener {
         pb.duration = item.duration
         pb.updatedAt = now()
         syncNext()
-        remember(item.videoId)
+        remember(item)
         maybeLaunch()
         maybeRadio()
     }
@@ -1357,7 +1406,7 @@ object Core : LoungeClient.Listener {
                 tvNext = null
                 syncNext()
                 saveQueue()
-                remember(vid)
+                remember(items[current])
                 maybeRadio()
             }
             else -> {
@@ -1382,7 +1431,7 @@ object Core : LoungeClient.Listener {
                     if (meta == null) resolveMeta(vid)
                     syncNext()
                     saveQueue()
-                    remember(vid)
+                    remember(items[current])
                     maybeRadio()
                 } else {
                     if (!external) Journal.log(TAG, "the TV plays a video outside the queue ($vid)")

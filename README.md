@@ -19,8 +19,10 @@ The app is available in **English and French** (it follows your phone's language
 - **From the YouTube app**: Share → "TV: play now", "TV: play next" or "TV: add to the end".
 - **Party mode**: guests scan a QR code and control the music from their phone's browser (Android or iPhone), without installing anything. Fair queue (everyone takes turns) and limited guest rights available.
 - **Radio mode**: similar songs are added when the queue ends. TV autoplay setting.
-- **Lock screen and notification** controls; the phone's **volume buttons** control the TV (app open or phone locked).
-- Playback speed, mute, subtitles (turned off automatically if you want), D-pad to move around the TV's YouTube app.
+- **Lock screen and notification** controls, plus a **Quick Settings tile** (play/pause from the panel at the top of the screen); the phone's **volume buttons** control the TV (app open or phone locked).
+- **Recently played**: the last 100 songs, kept even after the queue is cleared, to play one again in a tap.
+- Playback speed, mute, subtitles (on/off in a tap, or always off if you want), D-pad to move around the TV's YouTube app.
+- **Update notice**: the app tells you when a new version is out on GitHub (can be turned off).
 - **SponsorBlock**: skips the non-music parts of music videos.
 - Interface tinted with the colours of the video being played.
 
@@ -48,7 +50,7 @@ If something goes wrong: **Settings** → **Help** → **Show the log** → **Co
 
 - No account, no ads, no usage statistics.
 - TV connection tokens, the queue and the settings stay on the phone.
-- The app only talks to YouTube (TV connection, search, thumbnails) and to SponsorBlock (with a hash prefix of the video ID, not the ID itself).
+- The app only talks to YouTube (TV connection, search, thumbnails, subtitle languages), to SponsorBlock (with a hash prefix of the video ID, not the ID itself) and to GitHub (to look for a new version; can be turned off in Settings → Options).
 - Party mode is only reachable on the local Wi-Fi, with a key recreated on every activation.
 
 ## Build it yourself

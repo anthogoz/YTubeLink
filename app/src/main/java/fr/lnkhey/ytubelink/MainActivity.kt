@@ -190,6 +190,19 @@ class MainActivity : Activity() {
             }
         }
 
+        /** Opens a link of the project's releases (download of a new version). */
+        @JavascriptInterface
+        fun openUrl(url: String) {
+            if (!url.startsWith(Updates.RELEASES)) return
+            runOnUiThread {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (e: Exception) {
+                    // no browser
+                }
+            }
+        }
+
         @JavascriptInterface
         fun appVersion(): String = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""

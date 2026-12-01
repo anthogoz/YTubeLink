@@ -8,10 +8,12 @@ import fi.iki.elonen.NanoHTTPD.Method
 import fi.iki.elonen.NanoHTTPD.Response
 import fr.lnkhey.ytubelink.AppLocale
 import fr.lnkhey.ytubelink.Core
+import fr.lnkhey.ytubelink.History
 import fr.lnkhey.ytubelink.I18n
 import fr.lnkhey.ytubelink.Journal
 import fr.lnkhey.ytubelink.SavedLists
 import fr.lnkhey.ytubelink.Settings
+import fr.lnkhey.ytubelink.Updates
 import fr.lnkhey.ytubelink.lounge.PairingException
 import fr.lnkhey.ytubelink.youtube.VideoMeta
 import fr.lnkhey.ytubelink.youtube.YouTubeData
@@ -80,6 +82,7 @@ class WebServer(
                         .put("party", Party.stateJson(ctx))
                         .put("settings", Settings.toJson())
                         .put("lists", SavedLists.toJson())
+                        .put("update", Updates.available?.let { JSONObject().put("version", it.version).put("url", it.url) } ?: JSONObject.NULL)
                 },
             )
 
@@ -89,6 +92,18 @@ class WebServer(
                 if (key == "lang") AppLocale.apply()
                 Core.settingsChanged()
                 ok(message)
+            }
+
+            "history" -> json(JSONObject().put("items", History.toJson()))
+
+            "history/clear" -> {
+                History.clear()
+                ok(I18n.t("history_cleared"))
+            }
+
+            "update/check" -> {
+                val r = Updates.check(Core.http, ctx)
+                ok(if (r != null) I18n.t("update_available", r.version) else I18n.t("up_to_date", Updates.installedName(ctx)))
             }
 
             "dpad" -> {
@@ -138,6 +153,8 @@ class WebServer(
             }
 
             "control" -> {
+                // "cc" answers with a message (language turned on, or no subtitles).
+                if (b.optString("action") == "cc") return ok(Core.captionsToggle())
                 control(b)
                 ok()
             }

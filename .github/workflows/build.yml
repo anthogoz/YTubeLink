@@ -46,7 +46,7 @@ jobs:
 
       # Offline tests (YouTubeDataTest queries YouTube: run it by hand).
       - name: Tests
-        run: ./gradlew :app:testDebugUnitTest --tests "*FairTest" --tests "*ThumbColorTest" --tests "*I18nTest"
+        run: ./gradlew :app:testDebugUnitTest --tests "*FairTest" --tests "*ThumbColorTest" --tests "*I18nTest" --tests "*UpdatesTest"
 
       - name: Rename the APK
         run: cp app/build/outputs/apk/debug/app-debug.apk "YTubeLink-$VERSION.apk"

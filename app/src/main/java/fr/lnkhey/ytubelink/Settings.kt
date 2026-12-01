@@ -17,6 +17,8 @@ object Settings {
     @Volatile var autoLaunch = true
     /** Always without subtitles: turn them off for every video, and as soon as the TV turns them back on. */
     @Volatile var noCaptions = true
+    /** Look for new versions of the app on GitHub. */
+    @Volatile var updates = true
     /** Interface language: "auto" (phone language), "en" or "fr". */
     @Volatile var lang = "auto"
 
@@ -32,6 +34,7 @@ object Settings {
         sponsorBlock = o.optBoolean("sponsorBlock", sponsorBlock)
         autoLaunch = o.optBoolean("autoLaunch", autoLaunch)
         noCaptions = o.optBoolean("noCaptions", noCaptions)
+        updates = o.optBoolean("updates", updates)
         lang = cleanLang(o.optString("lang"))
     }
 
@@ -44,6 +47,7 @@ object Settings {
         .put("sponsorBlock", sponsorBlock)
         .put("autoLaunch", autoLaunch)
         .put("noCaptions", noCaptions)
+        .put("updates", updates)
         .put("lang", lang)
 
     /** Changes a setting. Returns the message to show. */
@@ -60,6 +64,7 @@ object Settings {
             "sponsorBlock" -> { sponsorBlock = on; I18n.t(if (on) "sponsorblock_on" else "sponsorblock_off") }
             "autoLaunch" -> { autoLaunch = on; I18n.t(if (on) "autolaunch_on" else "autolaunch_off") }
             "noCaptions" -> { noCaptions = on; I18n.t(if (on) "captions_always_off" else "captions_left_to_tv") }
+            "updates" -> { updates = on; I18n.t(if (on) "updates_on" else "updates_off") }
             "lang" -> { lang = cleanLang(value); I18n.t("language_changed") }
             else -> throw IllegalArgumentException(I18n.t("unknown_setting"))
         }

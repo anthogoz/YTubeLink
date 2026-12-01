@@ -37,6 +37,8 @@
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></symbol>
   <symbol id="i-artist" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
   <symbol id="i-verified" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
+  <symbol id="i-thumb" viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
   <symbol id="i-fill" viewBox="0 0 24 24"><path d="M5 15h2V8.41L18.59 20 20 18.59 8.41 7H15V5H5z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></symbol>
@@ -76,7 +78,7 @@
         <button id="bShuffle" class="ctl s mode" type="button" data-i18n-attr="aria-label:shuffle"><svg class="ic"><use href="#i-shuffle"/></svg></button>
         <button id="bPrev" class="ctl" type="button" data-i18n-attr="aria-label:previous"><svg class="ic"><use href="#i-prev"/></svg></button>
         <button id="bPlay" class="ctl big" type="button" data-i18n-attr="aria-label:play_pause"><svg class="ic"><use href="#i-play"/></svg></button>
-        <button id="bNext" class="ctl" type="button" data-i18n-attr="aria-label:next"><svg class="ic"><use href="#i-next"/></svg></button>
+        <button id="bNext" class="ctl" type="button" data-i18n-attr="aria-label:next"><svg class="ic"><use href="#i-next"/></svg><span class="vbadge hidden"></span></button>
         <button id="bRepeat" class="ctl s mode" type="button" data-i18n-attr="aria-label:repeat"><svg class="ic"><use href="#i-repeat"/></svg></button>
       </div>
       <div class="volume">
@@ -106,25 +108,24 @@
       <div class="inline-btns">
         <button id="qRecent" class="ib owner-only" type="button" data-i18n-attr="aria-label:recently_played,title:recently_played"><svg class="ic"><use href="#i-history"/></svg></button>
         <button id="qLists" class="btn ghost small owner-only" type="button" data-i18n="playlists">Playlists</button>
-        <button id="qClear" class="btn ghost small limited-hide" type="button" data-i18n="clear">Clear</button>
+        <button id="qClear" class="btn ghost small" type="button" data-i18n="clear">Clear</button>
       </div>
     </div>
-    <!-- What happens when the queue ends: both settings in the same place. -->
-    <div class="endq owner-only">
-      <label class="switch-row">
-        <span><svg class="ic"><use href="#i-radio"/></svg> <span data-i18n="radio_mode">Radio mode</span><small data-i18n="radio_desc">When the queue ends, similar songs are added automatically.</small></span>
-        <input type="checkbox" data-set="radio">
-      </label>
-      <label id="autoplayRow" class="switch-row">
-        <span><svg class="ic"><use href="#i-tv"/></svg> <span data-i18n="tv_autoplay">TV autoplay</span><small id="autoplayHint"></small></span>
-        <input type="checkbox" id="tvAutoplay" disabled>
-      </label>
-    </div>
-    <div id="guestRadio" class="hint guest-only hidden"><svg class="ic sm"><use href="#i-radio"/></svg> <span data-i18n="guest_radio_on">Radio mode on: the music goes on after the queue.</span></div>
     <div id="qHistToggle"></div>
     <div id="qHist" class="list"></div>
     <div id="qCur" class="list"></div>
     <div id="qUp" class="list"></div>
+    <!-- After the last song: what happens when the queue ends (two toggle
+         buttons and one line saying what will happen). -->
+    <div class="endq owner-only">
+      <div class="endq-head" data-i18n="when_queue_ends">When the queue ends</div>
+      <div class="endq-pills">
+        <label class="tpill"><input type="checkbox" data-set="radio"><svg class="ic"><use href="#i-radio"/></svg><span data-i18n="radio_mode">Radio mode</span></label>
+        <label id="autoplayRow" class="tpill"><input type="checkbox" id="tvAutoplay" disabled><svg class="ic"><use href="#i-tv"/></svg><span data-i18n="autoplay_pill">TV autoplay</span></label>
+      </div>
+      <small id="autoplayHint" class="endq-hint"></small>
+    </div>
+    <div id="guestRadio" class="hint guest-only hidden"><svg class="ic sm"><use href="#i-radio"/></svg> <span data-i18n="guest_radio_on">Radio mode on: the music goes on after the queue.</span></div>
   </section>
 
   <!-- Search -->
@@ -139,8 +140,8 @@
     <div id="sSug" class="sug" role="listbox" data-i18n-attr="aria-label:suggestions_aria"></div>
     <div class="sres">
       <div class="legend">
-        <span class="limited-hide"><svg class="ic"><use href="#i-play"/></svg> <span data-i18n="legend_now">now</span></span>
-        <span class="limited-hide"><svg class="ic"><use href="#i-playnext"/></svg> <span data-i18n="legend_next">next</span></span>
+        <span class="jump-only"><svg class="ic"><use href="#i-play"/></svg> <span data-i18n="legend_now">now</span></span>
+        <span class="jump-only"><svg class="ic"><use href="#i-playnext"/></svg> <span data-i18n="legend_next">next</span></span>
         <span><svg class="ic"><use href="#i-plus"/></svg> <span data-i18n="legend_end">at the end</span></span>
       </div>
       <p class="hint tip" data-i18n="tip_playlist">Tip: paste a YouTube playlist link to add all its videos.</p>
@@ -198,13 +199,10 @@
         <span><span data-i18n="fair_queue">Fair queue</span><small data-i18n="fair_desc">Songs added “at the end” take turns between people.</small></span>
         <input type="checkbox" data-set="fair">
       </label>
-      <label class="switch-row">
-        <span><span data-i18n="guest_rights">Guest rights</span><small data-i18n="guest_rights_desc">“Add only”: at the end of the queue, and remove their own songs.</small></span>
-        <select data-set="guestPerm">
-          <option value="all" data-i18n="perm_all">Everything</option>
-          <option value="add" data-i18n="perm_add">Add only</option>
-        </select>
-      </label>
+      <button id="guestsBtn" class="switch-row linkrow" type="button">
+        <span><span data-i18n="guests_and_rights">Guests and rights</span><small id="guestsSum"></small></span>
+        <svg class="ic chev"><use href="#i-up"/></svg>
+      </button>
       <p id="partyErr" class="hint err hidden"></p>
       <button id="partyBtn" class="btn" type="button" data-i18n="party_start">Start party mode</button>
     </div>
@@ -256,7 +254,7 @@
   <img id="miniArt" alt="">
   <div class="mtxt"><div id="miniTitle" class="t"></div><div id="miniSub" class="a"></div></div>
   <button id="miniPlay" class="ib" type="button" data-i18n-attr="aria-label:play_pause"><svg class="ic"><use href="#i-play"/></svg></button>
-  <button id="miniNext" class="ib" type="button" data-i18n-attr="aria-label:next"><svg class="ic"><use href="#i-next"/></svg></button>
+  <button id="miniNext" class="ib" type="button" data-i18n-attr="aria-label:next"><svg class="ic"><use href="#i-next"/></svg><span class="vbadge hidden"></span></button>
   <div class="mprog"><div id="miniProg"></div></div>
 </div>
 
@@ -294,6 +292,49 @@
     <div id="leList" class="list"></div>
     <button id="leSave" class="btn" type="button" data-i18n="save">Save</button>
     <button id="leDelete" class="btn ghost small danger" type="button" data-i18n="delete_playlist">Delete the playlist</button>
+  </div>
+</div>
+
+<!-- Party guests: who is connected (admins), and what guests may do. -->
+<div id="guestsBox" class="modal hidden">
+  <div class="sheet lists-sheet">
+    <div class="vhead"><b data-i18n="guests_title">Guests</b><button id="guestsClose" class="ib" type="button" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <div class="ghead" data-i18n="guests_connected">Connected</div>
+    <div id="guestList" class="list"></div>
+    <p class="hint" data-i18n="admins_hint">Admins can do everything with the music, whatever the rights below (not the app settings).</p>
+    <div class="ghead" data-i18n="guests_can">What guests can do</div>
+      <label class="switch-row">
+        <span><span data-i18n="right_add">Add songs</span><small data-i18n="right_add_desc">At the end of the queue. They can always remove their own.</small></span>
+        <input type="checkbox" data-set="right:add">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="right_jump">Play now or next</span><small data-i18n="right_jump_desc">Their songs go before the others.</small></span>
+        <input type="checkbox" data-set="right:jump">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="right_playback">Play, pause, seek</span><small data-i18n="right_playback_desc">Also repeat, subtitles and speed.</small></span>
+        <input type="checkbox" data-set="right:playback">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="right_skip">Skip to the next song</span><small data-i18n="right_skip_desc">Otherwise they can vote to skip, if votes are on.</small></span>
+        <input type="checkbox" data-set="right:skip">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="right_volume">Volume</span><small data-i18n="right_volume_desc">Volume and mute.</small></span>
+        <input type="checkbox" data-set="right:volume">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="right_reorder">Reorder and shuffle</span><small data-i18n="right_reorder_desc">Move the songs of the queue.</small></span>
+        <input type="checkbox" data-set="right:reorder">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="right_remove">Remove the others’ songs</span><small data-i18n="right_remove_desc">And clear the queue.</small></span>
+        <input type="checkbox" data-set="right:remove">
+      </label>
+      <label class="switch-row">
+        <span><span data-i18n="right_votes">Votes</span><small data-i18n="right_votes_desc">Vote to skip (majority of the guests connected) and 👍 to move a song up.</small></span>
+        <input type="checkbox" data-set="right:votes">
+      </label>
   </div>
 </div>
 

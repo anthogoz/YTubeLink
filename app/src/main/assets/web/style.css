@@ -368,8 +368,19 @@ body.guest #tvchip { cursor: default; }
 .switch-row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .switch-row .ic { width: 18px; height: 18px; vertical-align: -4px; color: var(--acc); }
 /* End of the queue (Queue tab): radio mode and TV autoplay. */
-.endq { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
-.endq .switch-row:first-child { border-top: 0; padding-top: 4px; }
+/* End of the queue: a small card after the last song, two toggle buttons. */
+.endq { margin: 16px 0 6px; padding: 12px 14px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.endq-head { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.endq-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.tpill { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 11px; border-radius: 999px; background: var(--panel2); font-size: 14px; font-weight: 600; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.tpill input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.tpill .ic { width: 18px; height: 18px; color: var(--muted); }
+.tpill:has(input:checked) { background: var(--acc-soft); color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc-line); }
+.tpill:has(input:checked) .ic { color: var(--acc); }
+.tpill:has(input:disabled) { opacity: .45; cursor: default; }
+.tpill:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 2px; }
+.tpill.dim { opacity: .55; }
+.endq-hint { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .switch-row.dim > span { opacity: .5; }
 .add-tv { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; }
 .add-tv .ic { width: 18px; height: 18px; }
@@ -430,10 +441,33 @@ body.notv .timeline, body.notv .controls, body.notv .volume, body.notv .extras {
 #leDelete { align-self: center; }
 .btn.danger { color: var(--err); }
 body:not(.guest) .guest-only { display: none !important; }
-body.limited .limited-hide { display: none !important; }
-body.limited .controls, body.limited .volume, body.limited .extras, body.limited #miniPlay, body.limited #miniNext { display: none !important; }
-body.limited #seek { pointer-events: none; }
-body.limited .row .handle { visibility: hidden; }
+/* Party guests: what the host didn't allow is hidden (body.no-<right>). */
+body.no-playback #bPlay, body.no-playback #bPrev, body.no-playback #bRepeat, body.no-playback #miniPlay,
+body.no-playback #speedPill, body.no-playback #ccOff { display: none !important; }
+body.no-playback #seek { pointer-events: none; }
+body.no-next #bNext, body.no-next #miniNext { display: none !important; }
+body.no-volume .volume, body.no-volume #bMute { display: none !important; }
+body.no-reorder .row .handle { visibility: hidden; }
+body.no-reorder #bShuffle { display: none !important; }
+body.no-remove #qClear { display: none !important; }
+body.no-jump .jump-only { display: none !important; }
+/* Skip votes: "2/3" on the next buttons. */
+#bNext, #miniNext { position: relative; }
+.vbadge { position: absolute; top: -2px; right: -6px; min-width: 22px; padding: 1px 5px; border-radius: 999px; background: var(--acc); color: var(--on-acc); font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; }
+/* Likes on upcoming songs. */
+.ib.like { width: auto; min-width: 40px; padding: 0 8px; display: inline-flex; gap: 3px; border-radius: 999px; color: var(--muted); }
+.ib.like .ic { width: 20px; height: 20px; }
+.ib.like.on { color: var(--acc); }
+.ib.like .lk { font-size: 13px; font-weight: 700; }
+.likes { display: inline-flex; align-items: center; gap: 2px; color: var(--acc); font-weight: 600; }
+.likes .ic { width: 14px; height: 14px; }
+/* Guests window (owner). */
+.linkrow { width: 100%; text-align: left; color: inherit; font: inherit; }
+.linkrow .chev { width: 22px; height: 22px; transform: rotate(90deg); color: var(--muted); flex: none; }
+.ghead { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 8px; }
+.row.grow { align-items: center; }
+.row.grow .tpill { flex: none; }
+.gdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34d399; margin-right: 6px; vertical-align: 1px; }
 
 /* ------------------------------------------------------- search results */
 .row.res { align-items: flex-start; gap: 12px; padding: 8px; }

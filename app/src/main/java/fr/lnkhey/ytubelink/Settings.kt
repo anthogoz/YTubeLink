@@ -9,8 +9,16 @@ object Settings {
     @Volatile var radio = false
     /** Fair queue: videos added "at the end" take turns between people. */
     @Volatile var fair = true
-    /** Party-mode guest rights: "all" (can do everything) or "add" (add at the end only). */
-    @Volatile var guestPerm = "all"
+    /**
+     * What party guests may do (admins may do everything): add (at the end),
+     * jump (play now or next), playback (play, pause, seek, repeat, subtitles,
+     * speed), skip, volume, reorder (and shuffle), remove (others' songs, clear),
+     * votes (vote to skip, likes).
+     */
+    val RIGHTS = listOf("add", "jump", "playback", "skip", "volume", "reorder", "remove", "votes")
+    private val rights = LinkedHashMap<String, Boolean>().apply { for (r in RIGHTS) put(r, true) }
+
+    fun can(right: String): Boolean = rights[right] == true
     /** SponsorBlock: skip the non-music parts of music videos. */
     @Volatile var sponsorBlock = true
     /** Relaunch the TV's YouTube app (DIAL) when we want to play and it is closed. */
@@ -32,7 +40,12 @@ object Settings {
         val o = Store.read(f) ?: return
         radio = o.optBoolean("radio", radio)
         fair = o.optBoolean("fair", fair)
-        guestPerm = if (o.optString("guestPerm") == "add") "add" else "all"
+        if (RIGHTS.any { o.has("right:$it") }) {
+            for (r in RIGHTS) rights[r] = o.optBoolean("right:$r", true)
+        } else if (o.optString("guestPerm") == "add") {
+            // Old setting "add only": add at the end, remove their own songs, votes.
+            for (r in RIGHTS) rights[r] = r == "add" || r == "votes"
+        }
         sponsorBlock = o.optBoolean("sponsorBlock", sponsorBlock)
         autoLaunch = o.optBoolean("autoLaunch", autoLaunch)
         noCaptions = o.optBoolean("noCaptions", noCaptions)
@@ -48,7 +61,7 @@ object Settings {
     fun toJson(): JSONObject = JSONObject()
         .put("radio", radio)
         .put("fair", fair)
-        .put("guestPerm", guestPerm)
+        .also { for ((r, on) in rights) it.put("right:$r", on) }
         .put("sponsorBlock", sponsorBlock)
         .put("autoLaunch", autoLaunch)
         .put("noCaptions", noCaptions)
@@ -63,9 +76,9 @@ object Settings {
         val message = when (key) {
             "radio" -> { radio = on; I18n.t(if (on) "radio_on" else "radio_off") }
             "fair" -> { fair = on; I18n.t(if (on) "fair_on" else "fair_off") }
-            "guestPerm" -> {
-                guestPerm = if (value == "add") "add" else "all"
-                I18n.t(if (guestPerm == "add") "guests_add_only" else "guests_all")
+            in RIGHTS.map { "right:$it" } -> {
+                rights[key.removePrefix("right:")] = on
+                I18n.t("guest_rights_changed")
             }
             "sponsorBlock" -> { sponsorBlock = on; I18n.t(if (on) "sponsorblock_on" else "sponsorblock_off") }
             "autoLaunch" -> { autoLaunch = on; I18n.t(if (on) "autolaunch_on" else "autolaunch_off") }

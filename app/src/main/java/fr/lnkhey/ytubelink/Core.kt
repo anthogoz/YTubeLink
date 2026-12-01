@@ -10,6 +10,7 @@ import fi.iki.elonen.NanoHTTPD
 import fr.lnkhey.ytubelink.lounge.Dial
 import fr.lnkhey.ytubelink.lounge.LoungeClient
 import fr.lnkhey.ytubelink.lounge.Tv
+import fr.lnkhey.ytubelink.web.Party
 import fr.lnkhey.ytubelink.web.WebServer
 import fr.lnkhey.ytubelink.youtube.SearchPage
 import fr.lnkhey.ytubelink.youtube.SearchResult
@@ -37,6 +38,9 @@ class QueueItem(
     var duration: Double,
     val by: String = "", // nickname of the guest who added it (party mode)
 ) {
+    /** Who liked it (party votes; not saved). */
+    val likes = HashSet<String>()
+
     fun toJson(): JSONObject = JSONObject()
         .put("uid", uid)
         .put("videoId", videoId)
@@ -44,6 +48,7 @@ class QueueItem(
         .put("author", author)
         .put("dur", Core.safe(duration))
         .put("by", by)
+        .put("likes", likes.size)
 
     companion object {
         fun fromJson(o: JSONObject): QueueItem? {
@@ -1120,6 +1125,57 @@ object Core : LoungeClient.Listener {
         return I18n.t("queue_shuffled")
     }
 
+    // ------------------------------------------------------------ party votes
+
+    private val skipVoters = HashSet<String>()
+    private var skipVotesFor: String? = null
+
+    /** Votes needed to skip: a majority of the guests connected now. */
+    private fun skipNeeded(): Int = Party.onlineCount() / 2 + 1
+
+    private fun skipVotes(): Int = if (skipVotesFor != null && skipVotesFor == pb.videoId) skipVoters.size else 0
+
+    /** A guest votes to skip the current song; at a majority, the next one plays. */
+    @Synchronized
+    fun voteSkip(voter: String): String {
+        val vid = pb.videoId ?: throw IllegalArgumentException(I18n.t("nothing_playing"))
+        if (skipVotesFor != vid) {
+            skipVoters.clear()
+            skipVotesFor = vid
+        }
+        val need = skipNeeded()
+        if (!skipVoters.add(voter)) return I18n.t("vote_already", skipVoters.size, need)
+        Journal.log(TAG, "skip vote ${skipVoters.size}/$need")
+        if (skipVoters.size >= need) {
+            skipVoters.clear()
+            skipVotesFor = null
+            next()
+            return I18n.t("vote_skipped")
+        }
+        changed()
+        return I18n.t("vote_counted", skipVoters.size, need)
+    }
+
+    /** 👍 on an upcoming song: it moves up one place (once per person). */
+    @Synchronized
+    fun like(uid: String, voter: String, voterName: String): String {
+        val i = indexOf(uid)
+        if (i < 0) throw IllegalArgumentException(I18n.t("not_in_queue"))
+        if (i <= current) throw IllegalArgumentException(I18n.t("like_upcoming_only"))
+        val item = items[i]
+        if (voterName.isNotEmpty() && item.by == voterName) throw IllegalArgumentException(I18n.t("like_own"))
+        if (!item.likes.add(voter)) return I18n.t("like_already")
+        val moved = i > current + 1 && i > 0
+        if (moved) {
+            items.removeAt(i)
+            items.add(i - 1, item)
+            syncNext()
+        }
+        saveQueue()
+        changed()
+        return I18n.t(if (moved) "like_moved" else "like_counted")
+    }
+
     // -------------------------------------------------------------------- undo
 
     /** The queue just before a change that can be undone ("Undo" in the message). */
@@ -1805,6 +1861,7 @@ object Core : LoungeClient.Listener {
         o.put("queue", JSONObject().put("current", current).put("items", queue))
         o.put("canResume", loungeConnected && nowKnown && pb.videoId == null && current >= 0 && !external)
         o.put("repeat", Settings.repeat)
+        o.put("votes", JSONObject().put("skip", skipVotes()).put("need", skipNeeded()))
         return o
     }
 }

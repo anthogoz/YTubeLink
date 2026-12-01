@@ -33,6 +33,48 @@ object Party {
 
     val isOn: Boolean get() = server != null
 
+    /** A guest, recognised by a random id kept by their browser. */
+    class Guest(val id: String, var name: String, var seen: Long, var admin: Boolean = false)
+
+    private val guests = LinkedHashMap<String, Guest>()
+    private const val ONLINE_MS = 20_000L
+
+    /** Every guest request: remembers the guest and when they were last seen. */
+    @Synchronized
+    fun touch(id: String, name: String): Guest {
+        val g = guests.getOrPut(id) { Guest(id, name, 0L) }
+        if (name.isNotEmpty()) g.name = name
+        g.seen = System.currentTimeMillis()
+        return g
+    }
+
+    /** Guests connected right now (their page asks for the state every second). */
+    @Synchronized
+    fun onlineCount(): Int {
+        val now = System.currentTimeMillis()
+        return guests.values.count { now - it.seen < ONLINE_MS }
+    }
+
+    /** Promotes a guest to admin (everything with the music) or back. */
+    @Synchronized
+    fun setAdmin(id: String, on: Boolean): String {
+        val g = guests[id] ?: throw IllegalArgumentException(I18n.t("guest_not_found"))
+        g.admin = on
+        Journal.log(TAG, "${g.name.ifEmpty { "guest" }} " + (if (on) "is now admin" else "is no longer admin"))
+        return I18n.t(if (on) "guest_now_admin" else "guest_not_admin", g.name.ifEmpty { "?" })
+    }
+
+    @Synchronized
+    private fun guestsJson(): org.json.JSONArray {
+        val now = System.currentTimeMillis()
+        val arr = org.json.JSONArray()
+        for (g in guests.values.sortedWith(compareBy({ now - it.seen >= ONLINE_MS }, { it.name.lowercase() }))) {
+            if (g.name.isEmpty()) continue
+            arr.put(JSONObject().put("id", g.id).put("name", g.name).put("admin", g.admin).put("online", now - g.seen < ONLINE_MS))
+        }
+        return arr
+    }
+
     @Synchronized
     fun start(ctx: Context): String {
         if (server != null) return I18n.t("party_already_on")
@@ -56,6 +98,7 @@ object Party {
         val s = server ?: return
         server = null
         key = null
+        guests.clear()
         try {
             s.stop()
         } catch (e: Exception) {
@@ -89,6 +132,7 @@ object Party {
         }
         o.put("url", url)
         o.put("qr", qrSvg)
+        o.put("guests", guestsJson())
         return o
     }
 

@@ -139,6 +139,7 @@ let firstState = true;
 const GUEST = !native && !/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
 let guestKey = '';
 let guestName = '';
+let guestId = ''; // random, kept by the browser: recognises the guest (admin, votes)
 let closed = false;
 if (GUEST) {
   document.body.classList.add('guest');
@@ -147,7 +148,12 @@ if (GUEST) {
     if (k) localStorage.setItem('ytlKey', k);
     guestKey = k || localStorage.getItem('ytlKey') || '';
     guestName = localStorage.getItem('ytlName') || '';
+    guestId = localStorage.getItem('ytlId') || '';
   } catch (e) { guestKey = k || ''; }
+  if (!guestId) {
+    guestId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('ytlId', guestId); } catch (e) { /* private browsing */ }
+  }
   if (k) history.replaceState(null, '', location.pathname);
 }
 
@@ -187,6 +193,7 @@ async function api(path, body, signal) {
   if (GUEST) {
     headers['X-YTL-Key'] = guestKey;
     headers['X-YTL-Name'] = encodeURIComponent(guestName);
+    headers['X-YTL-Id'] = guestId;
   }
   const opt = body === undefined
     ? { cache: 'no-store', headers, signal }
@@ -286,7 +293,9 @@ function render() {
   renderSettings();
   renderRepeat();
   renderUpdate();
-  renderGuestPerm();
+  renderRights();
+  renderVotes();
+  renderGuests();
 }
 
 // New version on GitHub: card at the top of Settings, dot on its tab, and a
@@ -451,22 +460,29 @@ function row(item, kind) {
   const who = item.by
     ? '<span class="who' + (isRadio || isAuto ? ' radio' : '') + '">' + label + '</span> · '
     : '';
-  const limited = isLimited();
-  const play = kind !== 'cur' && !limited ? '<button class="ib" type="button" data-act="play" aria-label="' + esc(t('play_now')) + '">' + icon('play') + '</button>' : '';
-  const canRemove = !limited || (kind === 'up' && item.by && item.by === guestName);
+  const play = kind !== 'cur' && can('jump') ? '<button class="ib" type="button" data-act="play" aria-label="' + esc(t('play_now')) + '">' + icon('play') + '</button>' : '';
+  const canRemove = can('remove') || (kind === 'up' && item.by && item.by === guestName);
+  // Votes: a 👍 button for guests (not on their own songs), the count for everyone.
+  const likes = item.likes || 0;
+  const mine = !!item.by && item.by === guestName;
+  const likeBtn = kind === 'up' && GUEST && can('votes') && !mine
+    ? '<button class="ib like' + (liked.has(item.uid) ? ' on' : '') + '" type="button" data-act="like" aria-label="' + esc(t('like_aria')) + '">' +
+      icon('thumb') + (likes ? '<span class="lk">' + likes + '</span>' : '') + '</button>'
+    : '';
+  const likeTxt = likes && !likeBtn ? '<span class="likes">' + icon('thumb') + likes + '</span> · ' : '';
   const remove = canRemove ? '<button class="ib" type="button" data-act="remove" aria-label="' + esc(t('remove')) + '">' + icon('close') + '</button>' : '';
   return '<div class="row ' + kind + '" data-uid="' + esc(item.uid) + '">' + handle +
     '<img class="th" loading="lazy" alt="" src="' + thumb(item.videoId) + '">' +
     '<div class="txt"><div class="t">' + esc(item.title || t('youtube_video')) + '</div>' +
-    '<div class="a">' + badge + who + esc(item.author) + dur + '</div></div>' +
-    '<div class="acts">' + play + remove + '</div></div>';
+    '<div class="a">' + badge + likeTxt + who + esc(item.author) + dur + '</div></div>' +
+    '<div class="acts">' + likeBtn + play + remove + '</div></div>';
 }
 
 function renderQueue() {
   const q = S.queue;
   const upCount = q.current >= 0 ? q.items.length - q.current - 1 : q.items.length;
   $('#qCount').textContent = q.items.length ? (upCount ? t('n_upcoming', { n: upCount }) : t('nothing_after_current')) : '';
-  const sig = JSON.stringify([q.current, histOpen, isLimited(), q.items.map((i) => [i.uid, i.title, i.author, i.dur, i.by])]);
+  const sig = JSON.stringify([q.current, histOpen, rightsSig(), guestName, q.items.map((i) => [i.uid, i.title, i.author, i.dur, i.by, i.likes])]);
   if (dragging || sig === qSig) return;
   qSig = sig;
   const hist = q.current > 0 ? q.items.slice(0, q.current) : [];
@@ -582,12 +598,16 @@ function renderAutoplay() {
   el.disabled = !known || !connected;
   el.checked = mode === 'ENABLED';
   $('#autoplayRow').classList.toggle('dim', radioOn || !known || !connected);
+  // One line: what will really happen at the end of the queue.
+  const repeat = S.repeat || 'off';
   $('#autoplayHint').textContent = t(
-    !connected ? 'autoplay_hint_offline'
-      : mode === 'UNSUPPORTED' ? 'autoplay_hint_unsupported'
-        : !known ? 'autoplay_hint_unknown'
-          : radioOn ? 'autoplay_hint_radio'
-            : 'autoplay_hint');
+    repeat === 'one' ? 'endq_repeat_one'
+      : repeat === 'all' ? 'endq_repeat_all'
+        : radioOn ? 'endq_radio'
+          : !connected ? 'autoplay_hint_offline'
+            : mode === 'UNSUPPORTED' ? 'autoplay_hint_unsupported'
+              : !known ? 'autoplay_hint_unknown'
+                : mode === 'ENABLED' ? 'endq_autoplay' : 'endq_stop');
 }
 
 // Add a TV: open by default while no TV is paired, otherwise behind a button.
@@ -681,8 +701,14 @@ function togglePlay() {
 }
 $('#bPlay').addEventListener('click', togglePlay);
 $('#miniPlay').addEventListener('click', togglePlay);
-$('#bNext').addEventListener('click', () => act('control', { action: 'next' }));
-$('#miniNext').addEventListener('click', () => act('control', { action: 'next' }));
+// Next: straight away with the "skip" right, otherwise a vote (party guests).
+function nextSong() {
+  if (can('skip')) return act('control', { action: 'next' });
+  if (can('votes')) return act('vote/skip');
+  return null;
+}
+$('#bNext').addEventListener('click', nextSong);
+$('#miniNext').addEventListener('click', nextSong);
 $('#bPrev').addEventListener('click', () => act('control', { action: 'prev' }));
 $('#bShuffle').addEventListener('click', () => act('queue/shuffle'));
 // Repeat: off, then the whole queue, then this song.
@@ -739,7 +765,7 @@ $('#mini').addEventListener('click', (e) => {
     if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) {
       miniSwipedAt = Date.now();
       const dir = dx < 0 ? -1 : 1;
-      act('control', { action: dir < 0 ? 'next' : 'prev' });
+      if (dir < 0) nextSong(); else act('control', { action: 'prev' });
       // The song leaves on one side, the next one comes from the other.
       move(dir * 160, 0, soft);
       setTimeout(() => { move(-dir * 60, 0); requestAnimationFrame(() => move(0, undefined, soft)); }, 200);
@@ -883,6 +909,7 @@ $('#v-queue').addEventListener('click', (e) => {
   const r = btn.closest('.row');
   if (!r) return;
   if (btn.dataset.act === 'play') act('queue/play', { uid: r.dataset.uid });
+  if (btn.dataset.act === 'like') likeSong(r.dataset.uid);
   if (btn.dataset.act === 'remove') {
     // The row slides away and fades, then it is really removed.
     r.classList.add('leaving');
@@ -1014,9 +1041,9 @@ function resultRow(r, i) {
     '<div class="txt"><div class="t">' + esc(title) + '</div>' +
     '<div class="a"><span class="name">' + esc(r.author) + '</span>' + chBadge(r.badge) + '</div>' +
     '<div class="acts3">' +
-    (isLimited() ? '' : '<button class="ib" type="button" data-mode="now" aria-label="' + esc(t('play_now')) + '">' + icon('play') + '</button>' +
+    (!can('jump') ? '' : '<button class="ib" type="button" data-mode="now" aria-label="' + esc(t('play_now')) + '">' + icon('play') + '</button>' +
     '<button class="ib" type="button" data-mode="next" aria-label="' + esc(t('play_next')) + '">' + icon('playnext') + '</button>') +
-    '<button class="ib" type="button" data-mode="end" aria-label="' + esc(t('add_to_end')) + '">' + icon('plus') + '</button>' +
+    (!can('add') ? '' : '<button class="ib" type="button" data-mode="end" aria-label="' + esc(t('add_to_end')) + '">' + icon('plus') + '</button>') +
     '</div></div></div>';
 }
 
@@ -1437,7 +1464,7 @@ $('#nameForm').addEventListener('submit', (e) => {
 });
 function renderMe() {
   $('#mechip').classList.toggle('hidden', !GUEST || !guestName);
-  $('#mename').textContent = guestName;
+  $('#mename').textContent = guestName + (S && S.admin ? ' · ' + t('admin') : '');
 }
 $('#mechip').addEventListener('click', askName);
 
@@ -1467,7 +1494,7 @@ remoteBox.addEventListener('click', (e) => { if (e.target === remoteBox) remoteB
 
 // Android "back" button (called by the app): first closes the open panel or
 // window. Returns false if there was nothing to close.
-const BACK_MODALS = ['#remoteBox', '#listsBox', '#recentBox', '#listEditBox'];
+const BACK_MODALS = ['#remoteBox', '#listsBox', '#recentBox', '#listEditBox', '#guestsBox'];
 window.ytlBack = () => {
   const open = BACK_MODALS.map((s) => $(s)).find((m) => m && !m.classList.contains('hidden'));
   if (open) { open.classList.add('hidden'); return true; }
@@ -1535,7 +1562,11 @@ $('#dpad').addEventListener('click', async (e) => {
 
 // ------------------------------------------------------------- settings
 
-function isLimited() { return GUEST && !!S && S.perm === 'add'; }
+// What this person may do: everything for the owner; for a party guest, the
+// rights chosen by the host (all of them for an admin).
+const RIGHTS = ['add', 'jump', 'playback', 'skip', 'volume', 'reorder', 'remove', 'votes'];
+const can = (r) => !GUEST || !!(S && S.rights && S.rights[r]);
+const rightsSig = () => RIGHTS.map((r) => (can(r) ? 1 : 0)).join('');
 
 let settingsHold = 0; // during a change, don't overwrite the switch
 function renderSettings() {
@@ -1560,18 +1591,75 @@ document.addEventListener('change', (e) => {
   act('settings', { key: el.dataset.set, value });
 });
 
-function renderGuestPerm() {
+function renderRights() {
   if (!GUEST) return;
-  const lim = isLimited();
-  document.body.classList.toggle('limited', lim);
-  $('#limitedHint').classList.toggle('hidden', !lim);
+  for (const r of RIGHTS) document.body.classList.toggle('no-' + r, !can(r));
+  document.body.classList.toggle('no-next', !can('skip') && !can('votes'));
+  $('#limitedHint').classList.toggle('hidden', can('jump') || !can('add'));
   $('#guestRadio').classList.toggle('hidden', !S.radio);
-  const sig = String(lim);
-  if (renderGuestPerm.sig !== sig) {
-    renderGuestPerm.sig = sig;
+  renderMe();
+  const sig = rightsSig();
+  if (renderRights.sig !== sig) {
+    renderRights.sig = sig;
     if (lastResults.length) { $('#sResults').innerHTML = lastResults.map(resultRow).join(''); setMore(moreToken, moreSeq); }
   }
 }
+
+// Skip votes: "2/3" on the next buttons while people vote.
+function renderVotes() {
+  const v = S.votes || {};
+  const txt = v.skip > 0 ? v.skip + '/' + v.need : '';
+  document.querySelectorAll('.vbadge').forEach((b) => { b.textContent = txt; b.classList.toggle('hidden', !txt); });
+  const label = !can('skip') && can('votes') ? t('vote_skip_aria') : t('next');
+  $('#bNext').setAttribute('aria-label', label);
+  $('#miniNext').setAttribute('aria-label', label);
+}
+
+// Likes: remembered by the browser, to show "already liked".
+const LIKED_KEY = 'ytlLiked';
+const liked = new Set((() => {
+  try { const a = JSON.parse(localStorage.getItem(LIKED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+})());
+async function likeSong(uid) {
+  const j = await act('vote/like', { uid });
+  if (!j) return;
+  liked.add(uid);
+  try { localStorage.setItem(LIKED_KEY, JSON.stringify([...liked].slice(-200))); } catch (e) { /* private browsing */ }
+  qSig = '';
+  renderQueue();
+}
+
+// --------------------------------------------- party guests (owner side)
+
+function renderGuests() {
+  if (GUEST || !S.party) return;
+  const list = S.party.guests || [];
+  const online = list.filter((g) => g.online).length;
+  const admins = list.filter((g) => g.admin).length;
+  $('#guestsSum').textContent = (S.party.on ? (online ? t('guests_sum', { n: online }) : t('guests_sum_none')) : t('guests_sum_off')) +
+    (admins ? ' · ' + t('admins_sum', { n: admins }) : '');
+  if ($('#guestsBox').classList.contains('hidden')) return;
+  const sig = JSON.stringify(list);
+  if (sig === renderGuests.sig) return;
+  renderGuests.sig = sig;
+  $('#guestList').innerHTML = list.length ? list.map((g) =>
+    '<div class="row grow"><div class="txt"><div class="t">' + esc(g.name) + '</div>' +
+    '<div class="a">' + (g.online ? '<span class="gdot"></span>' + esc(t('guest_online')) : esc(t('guest_left'))) + '</div></div>' +
+    '<label class="tpill"><input type="checkbox" data-admin="' + esc(g.id) + '"' + (g.admin ? ' checked' : '') + '>' +
+    icon('star') + '<span>' + esc(t('admin')) + '</span></label></div>').join('')
+    : '<p class="hint">' + esc(t(S.party.on ? 'guests_none' : 'guests_party_off')) + '</p>';
+}
+$('#guestsBtn').addEventListener('click', () => { renderGuests.sig = ''; $('#guestsBox').classList.remove('hidden'); renderGuests(); renderSettings(); });
+$('#guestsClose').addEventListener('click', () => $('#guestsBox').classList.add('hidden'));
+$('#guestsBox').addEventListener('click', (e) => { if (e.target.id === 'guestsBox') $('#guestsBox').classList.add('hidden'); });
+$('#guestList').addEventListener('change', async (e) => {
+  const box = e.target.closest('[data-admin]');
+  if (!box) return;
+  e.stopPropagation();
+  const j = await act('guests/admin', { id: box.dataset.admin, on: box.checked });
+  if (!j) box.checked = !box.checked;
+  renderGuests.sig = '';
+});
 
 if (native && native.share) $('#partyShare').classList.remove('hidden');
 $('#partyShare').addEventListener('click', () => {

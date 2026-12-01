@@ -63,21 +63,26 @@ class WebServer(
     }
 
     private fun api(session: IHTTPSession, path: String, post: Boolean): Response {
+        val b = if (post) body(session) else JSONObject()
+        // Party guests: the key, then the right needed for this request (admins have them all).
+        var admin = false
+        var gid = ""
         if (guest) {
             if (!Party.checkKey(session.headers["x-ytl-key"])) {
                 return error(Response.Status.FORBIDDEN, I18n.t("party_closed"))
             }
-            if (path !in GUEST_PATHS) return error(Response.Status.FORBIDDEN, I18n.t("owner_only"))
-            if (Settings.guestPerm == "add" && path !in LIMITED_PATHS) {
-                return error(Response.Status.FORBIDDEN, I18n.t("guests_limited"))
-            }
+            gid = guestId(session)
+            admin = Party.touch(gid, guestName(session)).admin
+            val need = neededRight(path, b)
+            if (need == OWNER) return error(Response.Status.FORBIDDEN, I18n.t("owner_only"))
+            if (need != null && !admin && !Settings.can(need)) return error(Response.Status.FORBIDDEN, I18n.t("not_allowed"))
         }
-        val b = if (post) body(session) else JSONObject()
+        val allowed = { right: String -> !guest || admin || Settings.can(right) }
         Core.takeUndo() // forget what an earlier request on this thread left
         return when (path) {
             "state" -> json(
                 if (guest) {
-                    guestState()
+                    guestState(admin)
                 } else {
                     Core.stateJson()
                         .put("party", Party.stateJson(ctx))
@@ -147,8 +152,7 @@ class WebServer(
 
             "add" -> {
                 val input = b.optString("input")
-                // Limited guest: "at the end" only.
-                val mode = if (guest && Settings.guestPerm == "add") "end" else b.optString("mode", "end")
+                val mode = b.optString("mode", "end")
                 val by = if (guest) guestName(session) else ""
                 val id = YouTubeData.extractVideoId(input)
                 val listId = if (id == null) YouTubeData.extractPlaylistId(input) else null
@@ -170,6 +174,12 @@ class WebServer(
 
             "undo" -> ok(Core.undo(b.optString("id")))
 
+            "vote/skip" -> ok(Core.voteSkip(if (guest) gid else "host"))
+
+            "vote/like" -> ok(Core.like(b.optString("uid"), if (guest) gid else "host", if (guest) guestName(session) else ""))
+
+            "guests/admin" -> ok(Party.setAdmin(b.optString("id"), b.optBoolean("on")))
+
             "control" -> {
                 // "cc" answers with a message (language turned on, or no subtitles).
                 if (b.optString("action") == "cc") return ok(Core.captionsToggle())
@@ -185,7 +195,8 @@ class WebServer(
             }
 
             "queue/remove" -> {
-                if (guest && Settings.guestPerm == "add") {
+                // Their own upcoming songs, always; the others' with the "remove" right.
+                if (!allowed("remove")) {
                     Core.removeOwnUid(b.optString("uid"), guestName(session))
                 } else {
                     Core.removeUid(b.optString("uid"))
@@ -278,8 +289,34 @@ class WebServer(
         }
     }
 
+    /** Party guest id: random, kept by their browser (header X-YTL-Id). */
+    private fun guestId(session: IHTTPSession): String {
+        val raw = session.headers["x-ytl-id"].orEmpty()
+        return if (raw.matches(Regex("[A-Za-z0-9_-]{8,64}"))) raw else "name:" + guestName(session)
+    }
+
+    /**
+     * The right a guest needs for a request: null if none, [OWNER] if it is
+     * the owner's only (TVs, settings, party mode, playlists, log…).
+     */
+    private fun neededRight(path: String, b: JSONObject): String? = when (path) {
+        "state", "search", "suggest", "undo", "queue/remove" -> null
+        "add" -> if (b.optString("mode", "end") == "end") "add" else "jump"
+        "control" -> when (b.optString("action")) {
+            "next" -> "skip"
+            "volume", "volup", "voldown", "mute" -> "volume"
+            else -> "playback"
+        }
+        "resume" -> "playback"
+        "queue/play" -> "jump"
+        "queue/move", "queue/shuffle" -> "reorder"
+        "queue/clear" -> "remove"
+        "vote/skip", "vote/like" -> "votes"
+        else -> OWNER
+    }
+
     /** The state seen by a guest: without the TV identifiers. */
-    private fun guestState(): JSONObject {
+    private fun guestState(admin: Boolean): JSONObject {
         val o = Core.stateJson()
         o.remove("tvs")
         o.remove("remotes")
@@ -287,7 +324,9 @@ class WebServer(
             it.remove("screenId")
             it.remove("dial")
         }
-        return o.put("guest", true).put("perm", Settings.guestPerm).put("radio", Settings.radio)
+        val rights = JSONObject()
+        for (r in Settings.RIGHTS) rights.put(r, admin || Settings.can(r))
+        return o.put("guest", true).put("admin", admin).put("rights", rights).put("radio", Settings.radio)
     }
 
     /** Guest nickname (sent encoded, because HTTP headers are ASCII). */
@@ -393,10 +432,7 @@ class WebServer(
 
     companion object {
         private const val TAG = "YTL.Web"
-        private val GUEST_PATHS = setOf(
-            "state", "add", "control", "search", "suggest", "resume",
-            "queue/play", "queue/remove", "queue/move", "queue/clear", "queue/shuffle", "undo",
-        )
-        private val LIMITED_PATHS = setOf("state", "add", "search", "suggest", "queue/remove", "undo")
+        /** [neededRight] for requests only the owner can make. */
+        private const val OWNER = "owner"
     }
 }

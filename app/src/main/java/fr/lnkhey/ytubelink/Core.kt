@@ -11,6 +11,7 @@ import fr.lnkhey.ytubelink.lounge.Dial
 import fr.lnkhey.ytubelink.lounge.LoungeClient
 import fr.lnkhey.ytubelink.lounge.Tv
 import fr.lnkhey.ytubelink.web.WebServer
+import fr.lnkhey.ytubelink.youtube.SearchPage
 import fr.lnkhey.ytubelink.youtube.SearchResult
 import fr.lnkhey.ytubelink.youtube.SponsorBlock
 import fr.lnkhey.ytubelink.youtube.ThumbColor
@@ -220,6 +221,7 @@ object Core : LoungeClient.Listener {
             try {
                 sbTick()
                 ccTick()
+                repeatTick()
             } catch (e: Exception) {
                 Journal.log(TAG, "SponsorBlock: ${e.message}")
             }
@@ -454,14 +456,14 @@ object Core : LoungeClient.Listener {
 
     // ------------------------------------------------------------------ search
 
-    fun search(query: String): List<SearchResult> {
-        val results = YouTubeData.search(http, query)
+    fun search(query: String, token: String? = null): SearchPage {
+        val page = YouTubeData.searchPage(http, query, token)
         synchronized(this) {
-            for (r in results) {
+            for (r in page.results) {
                 if (!metaCache.containsKey(r.videoId)) metaCache[r.videoId] = VideoMeta(r.title, r.author, r.duration)
             }
         }
-        return results
+        return page
     }
 
     private fun resolveMeta(videoId: String) {
@@ -504,6 +506,7 @@ object Core : LoungeClient.Listener {
 
     @Synchronized
     private fun addInternal(videoId: String, mode: String, meta: VideoMeta?, by: String): String {
+        if (mode == "now") snapshot()
         if (meta != null && !metaCache.containsKey(videoId)) metaCache[videoId] = meta
         val item = QueueItem(newUid(), videoId, meta?.title ?: "", meta?.author ?: "", meta?.duration ?: 0.0, by)
         val insertAt = if (current >= 0) current + 1 else items.size
@@ -552,6 +555,7 @@ object Core : LoungeClient.Listener {
     @Synchronized
     fun addMany(videos: List<SearchResult>, mode: String, by: String): String {
         if (videos.isEmpty()) throw IllegalArgumentException(I18n.t("playlist_empty_or_missing"))
+        if (mode == "now") snapshot()
         for (v in videos) if (!metaCache.containsKey(v.videoId)) metaCache[v.videoId] = VideoMeta(v.title, v.author, v.duration)
         val added = videos.map { QueueItem(newUid(), it.videoId, it.title, it.author, it.duration, by) }
         var started = false
@@ -590,15 +594,19 @@ object Core : LoungeClient.Listener {
     @Synchronized
     fun loadList(id: String, replace: Boolean): String {
         val list = SavedLists.get(id) ?: throw IllegalArgumentException(I18n.t("playlist_not_found"))
-        if (replace) clearLocked()
-        return addMany(list.videos, "end", "") + I18n.t("from_playlist", list.name)
+        if (replace) {
+            snapshot()
+            clearLocked()
+        }
+        val message = addMany(list.videos, "end", "") + I18n.t("from_playlist", list.name)
+        return message
     }
 
     // --------------------------------------------------------------- radio mode
 
     /** When the queue reaches its last video, a YouTube suggestion is added. */
     private fun maybeRadio() {
-        if (!Settings.radio || radioBusy) return
+        if (!Settings.radio || radioBusy || Settings.repeat != "off") return
         if (current < 0 || current != items.size - 1 || external || activeTv() == null) return
         val seed = items[current].videoId
         radioBusy = true
@@ -928,8 +936,16 @@ object Core : LoungeClient.Listener {
     }
 
     /** Puts the next video of our queue on the TV, as its "next" one. */
+    /** The video that follows the current one, according to the repeat mode. */
+    private fun nextIndex(): Int? = when {
+        current < 0 -> null
+        current + 1 < items.size -> current + 1
+        Settings.repeat == "all" && items.size > 1 -> 0
+        else -> null
+    }
+
     private fun syncNext() {
-        val desired = if (current >= 0) items.getOrNull(current + 1)?.videoId else null
+        val desired = nextIndex()?.let { items[it].videoId }
         if (desired == tvNext) return
         val old = tvNext
         val playing = items.getOrNull(current)?.videoId
@@ -961,6 +977,7 @@ object Core : LoungeClient.Listener {
     fun removeUid(uid: String) {
         val i = indexOf(uid)
         if (i < 0) return
+        snapshot()
         when {
             i < current -> {
                 items.removeAt(i)
@@ -1017,6 +1034,7 @@ object Core : LoungeClient.Listener {
     /** Clears the queue, keeping only the current video. */
     @Synchronized
     fun clearQueue() {
+        snapshot()
         clearLocked()
         saveQueue()
         changed()
@@ -1033,6 +1051,118 @@ object Core : LoungeClient.Listener {
             current = -1
         }
         syncNext()
+    }
+
+    // -------------------------------------------------------- repeat, shuffle
+
+    /** Repeat mode: "off", "all" or "one". Returns the message to show. */
+    fun setRepeat(mode: String): String {
+        val message = Settings.set("repeat", mode)
+        synchronized(this) {
+            syncNext()
+            changed()
+        }
+        return message
+    }
+
+    private var repeatSeekAt = 0L
+
+    /**
+     * Every second, with "repeat this song": just before the end, back to the
+     * start (so the TV never moves on to the next video or its autoplay).
+     */
+    @Synchronized
+    private fun repeatTick() {
+        if (Settings.repeat != "one" || pb.state != 1 || external || pb.duration <= 0) return
+        val item = items.getOrNull(current) ?: return
+        if (item.videoId != pb.videoId || now() - repeatSeekAt < 5000) return
+        if (pb.duration - pb.positionNow() > 1.3) return
+        repeatSeekAt = now()
+        Journal.log(TAG, "repeat: back to the start of the song")
+        seek(0.0)
+    }
+
+    /**
+     * Shuffles the upcoming songs (the current one keeps playing). Radio and
+     * autoplay songs stay after the others. Can be undone.
+     */
+    @Synchronized
+    fun shuffle(): String {
+        val from = current + 1
+        if (items.size - from < 2) throw IllegalArgumentException(I18n.t("nothing_to_shuffle"))
+        snapshot()
+        val upcoming = items.subList(from, items.size)
+        val (auto, people) = upcoming.partition { it.by == RADIO || it.by == AUTOPLAY }
+        val mixed = people.shuffled() + auto.shuffled()
+        upcoming.clear()
+        upcoming.addAll(mixed)
+        syncNext()
+        saveQueue()
+        changed()
+        return I18n.t("queue_shuffled")
+    }
+
+    // -------------------------------------------------------------------- undo
+
+    /** The queue just before a change that can be undone ("Undo" in the message). */
+    private class Undo(
+        val id: String,
+        val items: List<QueueItem>,
+        val current: Int,
+        val playing: String?,
+        val position: Double,
+        val at: Long,
+    )
+
+    private var lastUndo: Undo? = null
+    /** Id of the snapshot taken during this web request, for its response. */
+    private val undoOut = ThreadLocal<String?>()
+
+    private fun snapshot() {
+        val u = Undo(newUid(), ArrayList(items), current, pb.videoId, pb.positionNow(), now())
+        lastUndo = u
+        undoOut.set(u.id)
+    }
+
+    /** The undo id of the change made by this request (then forgotten), or null. */
+    fun takeUndo(): String? {
+        val id = undoOut.get()
+        undoOut.remove()
+        return id
+    }
+
+    /**
+     * Puts the queue back as it was before the last change. If that change
+     * started another video, the previous one plays again where it was.
+     */
+    @Synchronized
+    fun undo(id: String): String {
+        val u = lastUndo?.takeIf { it.id == id && now() - it.at < 60_000 }
+            ?: throw IllegalArgumentException(I18n.t("undo_too_late"))
+        lastUndo = null
+        val nowPlaying = pb.videoId
+        items.clear()
+        items.addAll(u.items)
+        current = u.current.coerceIn(-1, items.size - 1)
+        val back = items.getOrNull(current)
+        when {
+            back != null && u.playing == back.videoId && nowPlaying != u.playing -> playIndex(current, u.position)
+            u.playing == null && nowPlaying != null && items.none { it.videoId == nowPlaying } -> {
+                // Nothing played before: stop what the change started.
+                lounge.command("pause")
+                pb.position = pb.positionNow()
+                pb.state = 2
+                syncNext()
+            }
+            else -> {
+                if (back != null && back.videoId == nowPlaying) external = false
+                syncNext()
+            }
+        }
+        Journal.log(TAG, "undo: queue put back (${items.size} videos)")
+        saveQueue()
+        changed()
+        return I18n.t("undone")
     }
 
     /** "Resume my queue": after a cut, or if the TV plays something else. */
@@ -1464,7 +1594,7 @@ object Core : LoungeClient.Listener {
         trackOurPosition()
         if (pb.state == 0 && previous != 0) {
             val vid = pb.videoId
-            timer.schedule(Runnable { endCheck(vid) }, 3, TimeUnit.SECONDS)
+            timer.schedule(Runnable { endCheck(vid) }, if (Settings.repeat == "off") 3L else 1L, TimeUnit.SECONDS)
         }
         changed()
     }
@@ -1473,8 +1603,10 @@ object Core : LoungeClient.Listener {
     @Synchronized
     private fun endCheck(videoId: String?) {
         if (pb.state != 0 || pb.videoId != videoId || external) return
-        if (current in items.indices && items[current].videoId == videoId && current + 1 < items.size) {
-            playIndex(current + 1, 0.0)
+        val ours = current in items.indices && items[current].videoId == videoId
+        val next = if (ours && Settings.repeat == "one") current else if (ours) nextIndex() else null
+        if (next != null) {
+            playIndex(next, 0.0)
             saveQueue()
             changed()
         } else {
@@ -1614,6 +1746,7 @@ object Core : LoungeClient.Listener {
         for (item in items) queue.put(item.toJson())
         o.put("queue", JSONObject().put("current", current).put("items", queue))
         o.put("canResume", loungeConnected && nowKnown && pb.videoId == null && current >= 0 && !external)
+        o.put("repeat", Settings.repeat)
         return o
     }
 }

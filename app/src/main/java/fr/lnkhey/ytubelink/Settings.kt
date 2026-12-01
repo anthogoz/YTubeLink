@@ -17,6 +17,8 @@ object Settings {
     @Volatile var autoLaunch = true
     /** Always without subtitles: turn them off for every video, and as soon as the TV turns them back on. */
     @Volatile var noCaptions = true
+    /** Repeat: "off", "all" (the queue starts again) or "one" (the current song). */
+    @Volatile var repeat = "off"
     /** Look for new versions of the app on GitHub. */
     @Volatile var updates = true
     /** Interface language: "auto" (phone language), "en" or "fr". */
@@ -35,8 +37,11 @@ object Settings {
         autoLaunch = o.optBoolean("autoLaunch", autoLaunch)
         noCaptions = o.optBoolean("noCaptions", noCaptions)
         updates = o.optBoolean("updates", updates)
+        repeat = cleanRepeat(o.optString("repeat"))
         lang = cleanLang(o.optString("lang"))
     }
+
+    private fun cleanRepeat(v: Any?): String = if (v == "all" || v == "one") v as String else "off"
 
     private fun cleanLang(v: Any?): String = if (v == "en" || v == "fr") v as String else "auto"
 
@@ -48,6 +53,7 @@ object Settings {
         .put("autoLaunch", autoLaunch)
         .put("noCaptions", noCaptions)
         .put("updates", updates)
+        .put("repeat", repeat)
         .put("lang", lang)
 
     /** Changes a setting. Returns the message to show. */
@@ -64,6 +70,14 @@ object Settings {
             "sponsorBlock" -> { sponsorBlock = on; I18n.t(if (on) "sponsorblock_on" else "sponsorblock_off") }
             "autoLaunch" -> { autoLaunch = on; I18n.t(if (on) "autolaunch_on" else "autolaunch_off") }
             "noCaptions" -> { noCaptions = on; I18n.t(if (on) "captions_always_off" else "captions_left_to_tv") }
+            "repeat" -> {
+                repeat = cleanRepeat(value)
+                when (repeat) {
+                    "all" -> I18n.t("repeat_all")
+                    "one" -> I18n.t("repeat_one")
+                    else -> I18n.t("repeat_off")
+                }
+            }
             "updates" -> { updates = on; I18n.t(if (on) "updates_on" else "updates_off") }
             "lang" -> { lang = cleanLang(value); I18n.t("language_changed") }
             else -> throw IllegalArgumentException(I18n.t("unknown_setting"))

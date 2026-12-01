@@ -73,6 +73,7 @@ class WebServer(
             }
         }
         val b = if (post) body(session) else JSONObject()
+        Core.takeUndo() // forget what an earlier request on this thread left
         return when (path) {
             "state" -> json(
                 if (guest) {
@@ -82,7 +83,13 @@ class WebServer(
                         .put("party", Party.stateJson(ctx))
                         .put("settings", Settings.toJson())
                         .put("lists", SavedLists.toJson())
-                        .put("update", Updates.available?.let { JSONObject().put("version", it.version).put("url", it.url) } ?: JSONObject.NULL)
+                        .put(
+                            "update",
+                            Updates.available?.let {
+                                JSONObject().put("version", it.version).put("url", it.url)
+                                    .put("progress", Updates.progress).put("error", Updates.error).put("errorId", Updates.errorId)
+                            } ?: JSONObject.NULL,
+                        )
                 },
             )
 
@@ -113,7 +120,16 @@ class WebServer(
 
             "lists/save" -> ok(Core.saveList(b.optString("name")))
 
-            "lists/load" -> ok(Core.loadList(b.optString("id"), b.optBoolean("replace", false)))
+            "lists/load" -> okUndo(Core.loadList(b.optString("id"), b.optBoolean("replace", false)))
+
+            "lists/get" -> json(SavedLists.detailJson(b.optString("id")))
+
+            "lists/edit" -> {
+                val arr = b.optJSONArray("order")
+                val order = ArrayList<Int>()
+                if (arr != null) for (i in 0 until arr.length()) order.add(arr.optInt(i, -1))
+                ok(SavedLists.edit(b.optString("id"), b.optString("name"), order))
+            }
 
             "lists/delete" -> {
                 SavedLists.remove(b.optString("id"))
@@ -149,12 +165,15 @@ class WebServer(
                     Journal.log(TAG, "${by.ifEmpty { "host" }} imports playlist $listId (${limited.size} videos)")
                     Core.addMany(limited, mode, by)
                 }
-                json(JSONObject().put("ok", true).put("message", message))
+                okUndo(message)
             }
+
+            "undo" -> ok(Core.undo(b.optString("id")))
 
             "control" -> {
                 // "cc" answers with a message (language turned on, or no subtitles).
                 if (b.optString("action") == "cc") return ok(Core.captionsToggle())
+                if (b.optString("action") == "repeat") return ok(Core.setRepeat(b.optString("value")))
                 control(b)
                 ok()
             }
@@ -170,7 +189,7 @@ class WebServer(
                 } else {
                     Core.removeUid(b.optString("uid"))
                 }
-                ok()
+                okUndo(I18n.t("removed_from_queue"))
             }
 
             "queue/move" -> {
@@ -178,9 +197,11 @@ class WebServer(
                 ok()
             }
 
+            "queue/shuffle" -> okUndo(Core.shuffle())
+
             "queue/clear" -> {
                 Core.clearQueue()
-                ok(I18n.t("queue_cleared"))
+                okUndo(I18n.t("queue_cleared"))
             }
 
             "resume" -> {
@@ -190,10 +211,13 @@ class WebServer(
 
             "search" -> {
                 val q = session.parameters["q"]?.firstOrNull()?.trim().orEmpty()
-                if (q.isEmpty()) return error(Response.Status.BAD_REQUEST, I18n.t("type_something"))
+                // "next": token of the following page (more results when scrolling down).
+                val token = session.parameters["next"]?.firstOrNull()?.takeIf { it.isNotEmpty() && it.length < 2000 }
+                if (q.isEmpty() && token == null) return error(Response.Status.BAD_REQUEST, I18n.t("type_something"))
+                val page = Core.search(q, token)
                 val arr = JSONArray()
-                for (r in Core.search(q)) arr.put(r.toJson())
-                json(JSONObject().put("results", arr))
+                for (r in page.results) arr.put(r.toJson())
+                json(JSONObject().put("results", arr).put("next", page.next ?: ""))
             }
 
             "suggest" -> {
@@ -347,6 +371,14 @@ class WebServer(
         return r
     }
 
+    /** Answer with the id to undo the change, if it can be undone ("Undo" button). */
+    private fun okUndo(message: String?): Response {
+        val o = JSONObject().put("ok", true)
+        if (message != null) o.put("message", message)
+        Core.takeUndo()?.let { o.put("undo", it) }
+        return json(o)
+    }
+
     private fun ok(message: String? = null): Response {
         val o = JSONObject().put("ok", true)
         if (message != null) o.put("message", message)
@@ -363,8 +395,8 @@ class WebServer(
         private const val TAG = "YTL.Web"
         private val GUEST_PATHS = setOf(
             "state", "add", "control", "search", "suggest", "resume",
-            "queue/play", "queue/remove", "queue/move", "queue/clear",
+            "queue/play", "queue/remove", "queue/move", "queue/clear", "queue/shuffle", "undo",
         )
-        private val LIMITED_PATHS = setOf("state", "add", "search", "suggest", "queue/remove")
+        private val LIMITED_PATHS = setOf("state", "add", "search", "suggest", "queue/remove", "undo")
     }
 }

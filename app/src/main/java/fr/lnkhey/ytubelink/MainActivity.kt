@@ -22,15 +22,35 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 
 /** The app screen: the local web interface shown in a WebView. */
 class MainActivity : Activity() {
+    companion object {
+        /**
+         * Intent extra: where to open the app. "player" (notification, lock
+         * screen), "remote", "search" or "party" (shortcuts of the app icon).
+         */
+        const val EXTRA_OPEN = "fr.lnkhey.ytubelink.OPEN"
+        private val PLACES = setOf("player", "remote", "search", "party")
+
+        fun place(intent: Intent?): String? = intent?.getStringExtra(EXTRA_OPEN)?.takeIf { it in PLACES }
+    }
+
     private lateinit var web: WebView
     private val url = "http://127.0.0.1:${Core.PORT}/"
+
+    /** Android 13+: "back" handler, registered only while the page has something to close. */
+    private var backCallback: Any? = null
+
+    /** Opened from the notification or a shortcut: the page goes there as soon as it starts. */
+    @Volatile private var openAt: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openAt = place(intent)
         Core.init(this)
         Core.ensureLounge()
         PlaybackService.start(this)
@@ -115,6 +135,13 @@ class MainActivity : Activity() {
         web.loadUrl(url)
     }
 
+    // App already open, brought back by the notification or a shortcut.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val at = place(intent) ?: return
+        if (::web.isInitialized) web.evaluateJavascript("window.ytlOpen && window.ytlOpen('$at')", null)
+    }
+
     override fun onResume() {
         super.onResume()
         Core.ensureLounge()
@@ -126,8 +153,10 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    // "Back" first closes the panel open in the interface (remote, playlists);
-    // otherwise the app goes to the background, as usual.
+    // "Back" is handled by the interface (window, then player, then back to the
+    // Queue tab); on the Queue tab, the app goes to the background, as usual.
+    // Android 13+ (enableOnBackInvokedCallback): see setBackHandled; this
+    // method is then only used by older versions.
     @Deprecated("Still called here: the app doesn't enable enableOnBackInvokedCallback")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
@@ -137,6 +166,25 @@ class MainActivity : Activity() {
         }
         web.evaluateJavascript("window.ytlBack ? window.ytlBack() : false") { closed ->
             if (closed != "true") moveTaskToBack(true)
+        }
+    }
+
+    @SuppressLint("NewApi")
+    private fun applyBackHandled(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val dispatcher = onBackInvokedDispatcher
+        val current = backCallback as OnBackInvokedCallback?
+        if (on && current == null) {
+            val cb = OnBackInvokedCallback {
+                web.evaluateJavascript("window.ytlBack ? window.ytlBack() : false") { closed ->
+                    if (closed != "true") moveTaskToBack(true)
+                }
+            }
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            backCallback = cb
+        } else if (!on && current != null) {
+            dispatcher.unregisterOnBackInvokedCallback(current)
+            backCallback = null
         }
     }
 
@@ -190,6 +238,34 @@ class MainActivity : Activity() {
             }
         }
 
+        /**
+         * "Install" button of a new version: "permission" (Android must first
+         * allow YTubeLink to install apps: its settings page opens), "started"
+         * (download, then Android asks to confirm) or "browser" (no .apk link).
+         */
+        @JavascriptInterface
+        fun installUpdate(): String {
+            val release = Updates.available ?: return ""
+            if (!release.url.endsWith(".apk")) {
+                openUrl(release.url)
+                return "browser"
+            }
+            if (!packageManager.canRequestPackageInstalls()) {
+                runOnUiThread {
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+                        )
+                    } catch (e: Exception) {
+                        openUrl(release.url)
+                    }
+                }
+                return "permission"
+            }
+            Updates.install(applicationContext, Core.http)
+            return "started"
+        }
+
         /** Opens a link of the project's releases (download of a new version). */
         @JavascriptInterface
         fun openUrl(url: String) {
@@ -201,6 +277,25 @@ class MainActivity : Activity() {
                     // no browser
                 }
             }
+        }
+
+        /**
+         * Android 13+: the page says whether "back" has something to close. If
+         * not, no handler: the system takes "back" and shows its predictive
+         * "back to home" animation.
+         */
+        @JavascriptInterface
+        fun setBackHandled(on: Boolean) {
+            if (Build.VERSION.SDK_INT < 33) return
+            runOnUiThread { applyBackHandled(on) }
+        }
+
+        /** Where the app was opened ("player", "remote"...), once (then forgotten); "" otherwise. */
+        @JavascriptInterface
+        fun takeOpen(): String {
+            val v = openAt ?: ""
+            openAt = null
+            return v
         }
 
         @JavascriptInterface

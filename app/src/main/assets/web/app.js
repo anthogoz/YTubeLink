@@ -123,7 +123,7 @@ function fmt(seconds) {
 let S = null;          // last state received
 let recvAt = 0;        // when it was received (to interpolate the position)
 let pollTimer = 0;
-let view = 'now';
+let view = 'queue'; // start on the Queue tab, like the home of music apps
 let seeking = false;
 let volDragging = false;
 let dragging = null;
@@ -199,18 +199,29 @@ async function api(path, body, signal) {
   return j;
 }
 
-function toast(msg, isErr) {
+// [action]: optional button in the message ({label, fn}), e.g. "Undo".
+function toast(msg, isErr, action) {
   const el = $('#toast');
   el.textContent = msg;
-  el.className = 'toast show' + (isErr ? ' err' : '');
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tact';
+    b.textContent = action.label;
+    b.onclick = () => { clearTimeout(toast.timer); el.className = 'toast'; action.fn(); };
+    el.appendChild(b);
+  }
+  el.className = 'toast show' + (isErr ? ' err' : '') + (action ? ' has-act' : '');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { el.className = 'toast'; }, 2600);
+  toast.timer = setTimeout(() => { el.className = 'toast'; }, action ? 5000 : 2600);
 }
 
 async function act(path, body, okMsg) {
   try {
     const j = await api(path, body === undefined ? {} : body);
-    if (okMsg) toast(okMsg); else if (j.message) toast(j.message);
+    // Changes that can be undone (remove, clear, play now…): "Undo" button.
+    if (j.undo) toast(okMsg || j.message || t('done'), false, { label: t('undo'), fn: () => act('undo', { id: j.undo }) });
+    else if (okMsg) toast(okMsg); else if (j.message) toast(j.message);
     schedule(120);
     return j;
   } catch (e) {
@@ -234,7 +245,10 @@ async function poll() {
     render();
     if (firstState) {
       firstState = false;
-      if (!S.tv && !GUEST) showView('tv');
+      // Opened from the notification or a shortcut of the app icon: go there.
+      const at = native && native.takeOpen ? native.takeOpen() : '';
+      if (at) window.ytlOpen(at);
+      else if (!S.tv && !GUEST) showView('tv');
     }
     poll.fails = 0;
   } catch (e) {
@@ -270,6 +284,7 @@ function render() {
   renderMini();
   renderParty();
   renderSettings();
+  renderRepeat();
   renderUpdate();
   renderGuestPerm();
 }
@@ -282,6 +297,15 @@ function renderUpdate() {
   $('#updateCard').classList.toggle('hidden', !u);
   if (!u) return;
   $('#updateTxt').textContent = t('update_desc', { v: u.version });
+  // Installing: progress on the button.
+  const p = typeof u.progress === 'number' ? u.progress : -1;
+  const btn = $('#updateBtn');
+  btn.disabled = p >= 0 && p <= 100; // after the download, a tap shows Android's window again
+  btn.textContent = p > 100 ? t('update_installing') : p >= 0 ? t('update_progress', { p }) : t('update_install');
+  if (u.errorId && u.errorId !== renderUpdate.errorId) {
+    if (renderUpdate.errorId !== undefined) toast(u.error, true);
+    renderUpdate.errorId = u.errorId;
+  }
   let seen = '';
   try { seen = localStorage.getItem('ytlUpdSeen') || ''; } catch (e) { /* private browsing */ }
   if (seen !== u.version) {
@@ -292,7 +316,11 @@ function renderUpdate() {
 $('#updateBtn').addEventListener('click', () => {
   const u = S && S.update;
   if (!u) return;
-  if (native && native.openUrl) native.openUrl(u.url); else window.open(u.url, '_blank');
+  if (!native || !native.installUpdate) { window.open(u.url, '_blank'); return; }
+  let r = '';
+  try { r = native.installUpdate(); } catch (e) { /* older app */ }
+  if (r === 'permission') toast(t('update_allow'));
+  else if (r === 'started') { u.progress = 0; renderUpdate(); schedule(300); }
 });
 $('#updCheck').addEventListener('click', () => act('update/check'));
 
@@ -376,6 +404,9 @@ function renderNow() {
     // End of the queue: the TV will go on by itself (autoplay).
     up = '<span class="lbl">' + esc(t('then_autoplay')) + '</span>' + esc(p.upNext.title || t('suggested_video'));
   } else if (q.items.length) up = '<span class="lbl">' + esc(t('end_of_queue')) + '</span>';
+  // A tap on this line opens the queue.
+  if (up) up = '<button id="goQueue" class="upnext-go" type="button" aria-label="' + esc(t('open_queue')) + '">' +
+    '<span class="ut">' + up + '</span>' + icon('up') + '</button>';
   else if (!n.videoId && tv) up = '<button id="goSearch" class="link" type="button">' + esc(t('find_song')) + '</button>';
   setHtml($('#upnext'), up, 'fresh');
 }
@@ -612,11 +643,17 @@ function showView(name) {
   window.scrollTo(0, scrollMem[name] || 0);
   if (S) renderMini();
   if (name === 'tv') checkBattery();
+  syncBack();
 }
 
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
   // Tapping the open tab scrolls back to the top, like in apps.
-  if (b.dataset.v === view) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (b.dataset.v === view) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Search tapped again: straight into the search bar.
+    if (view === 'search') { const q = $('#sq'); q.focus(); q.select(); }
+    return;
+  }
   showView(b.dataset.v);
   // Nothing searched yet: open the keyboard right away.
   if (view === 'search' && !lastResults.length) $('#sq').focus();
@@ -645,9 +682,144 @@ $('#miniPlay').addEventListener('click', togglePlay);
 $('#bNext').addEventListener('click', () => act('control', { action: 'next' }));
 $('#miniNext').addEventListener('click', () => act('control', { action: 'next' }));
 $('#bPrev').addEventListener('click', () => act('control', { action: 'prev' }));
-$('#mini').addEventListener('click', (e) => { if (!e.target.closest('button')) showView('now'); });
-$('#playerClose').addEventListener('click', () => showView(lastTab));
+$('#bShuffle').addEventListener('click', () => act('queue/shuffle'));
+// Repeat: off, then the whole queue, then this song.
+const REPEAT_NEXT = { off: 'all', all: 'one', one: 'off' };
+$('#bRepeat').addEventListener('click', () => {
+  const mode = REPEAT_NEXT[(S && S.repeat) || 'off'];
+  if (S) { S.repeat = mode; renderRepeat(); }
+  act('control', { action: 'repeat', value: mode });
+});
+function renderRepeat() {
+  const mode = (S && S.repeat) || 'off';
+  const b = $('#bRepeat');
+  b.classList.toggle('on', mode !== 'off');
+  b.querySelector('use').setAttribute('href', mode === 'one' ? '#i-repeat1' : '#i-repeat');
+  b.setAttribute('aria-label', mode === 'one' ? t('repeat_one_aria') : mode === 'all' ? t('repeat_all_aria') : t('repeat_off_aria'));
+}
+let miniSwipedAt = 0;
+$('#mini').addEventListener('click', (e) => {
+  if (e.target.closest('button') || Date.now() - miniSwipedAt < 400) return;
+  showView('now');
+});
+
+// Mini player gestures, like music apps: swipe left = next song, right =
+// previous, up = open the player.
+(function miniSwipe() {
+  const el = $('#mini');
+  const parts = () => [$('#miniArt'), el.querySelector('.mtxt')];
+  const move = (x, op, tr) => parts().forEach((p) => {
+    p.style.transition = tr || 'none';
+    p.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    p.style.opacity = op === undefined ? '' : String(op);
+  });
+  let x0 = null;
+  let y0 = 0;
+  let dx = 0;
+  let dy = 0;
+  el.addEventListener('touchstart', (e) => {
+    x0 = null;
+    if (e.touches.length !== 1 || e.target.closest('button')) return;
+    x0 = e.touches[0].clientX;
+    y0 = e.touches[0].clientY;
+    dx = dy = 0;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (x0 === null) return;
+    dx = e.touches[0].clientX - x0;
+    dy = e.touches[0].clientY - y0;
+    if (Math.abs(dx) > Math.abs(dy)) move(dx * 0.8, Math.max(0.2, 1 - Math.abs(dx) / 220));
+  }, { passive: true });
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null;
+    const soft = 'transform .2s var(--ease), opacity .2s ease';
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) {
+      miniSwipedAt = Date.now();
+      const dir = dx < 0 ? -1 : 1;
+      act('control', { action: dir < 0 ? 'next' : 'prev' });
+      // The song leaves on one side, the next one comes from the other.
+      move(dir * 160, 0, soft);
+      setTimeout(() => { move(-dir * 60, 0); requestAnimationFrame(() => move(0, undefined, soft)); }, 200);
+    } else if (dy < -40 && Math.abs(dy) > Math.abs(dx)) {
+      miniSwipedAt = Date.now();
+      move(0);
+      showView('now');
+    } else if (dx || dy) {
+      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) miniSwipedAt = Date.now();
+      move(0, undefined, soft);
+    }
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
+})();
+$('#playerClose').addEventListener('click', closePlayer);
+
+// The player slides back down to the tab it was opened from.
+let closing = false;
+function closePlayer() {
+  if (view !== 'now' || closing) return;
+  const el = $('#v-now');
+  const done = () => {
+    closing = false;
+    el.style.transition = el.style.transform = el.style.opacity = '';
+    showView(lastTab);
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  closing = true;
+  el.style.transition = 'transform .2s var(--ease), opacity .2s ease';
+  el.style.transform = 'translateY(35vh)';
+  el.style.opacity = '0';
+  setTimeout(done, 200);
+}
+// Where the app was opened from: notification ("player") or the shortcuts of
+// the app icon ("remote", "search", "party"). Without a TV: Settings.
+window.ytlOpen = (at) => {
+  if (!S) return;
+  ['#remoteBox', '#listsBox', '#recentBox'].forEach((s) => $(s).classList.add('hidden'));
+  if ((at === 'player' || at === 'remote') && !S.tv) at = 'tv';
+  if (at === 'player') showView('now');
+  else if (at === 'remote') { showView('now'); $('#remoteBox').classList.remove('hidden'); }
+  else if (at === 'search') { showView('search'); $('#sq').focus(); }
+  else if (at === 'party') { showView('tv'); $('#party').scrollIntoView({ block: 'start' }); }
+  else showView('tv');
+};
+
+// Swipe down on the player to close it (not on the sliders and lists).
+(function swipeToClose() {
+  const el = $('#v-now');
+  let y0 = null;
+  let dy = 0;
+  el.addEventListener('touchstart', (e) => {
+    y0 = null;
+    if (view !== 'now' || closing || window.scrollY > 0 || e.touches.length !== 1) return;
+    if (e.target.closest('input, select')) return;
+    y0 = e.touches[0].clientY;
+    dy = 0;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    el.style.transition = 'none';
+    el.style.transform = dy > 0 ? 'translateY(' + Math.round(dy * 0.7) + 'px)' : '';
+    el.style.opacity = dy > 0 ? String(Math.max(0.35, 1 - dy / 500)) : '';
+  }, { passive: true });
+  const end = () => {
+    if (y0 === null) return;
+    y0 = null;
+    if (dy > 110) { closePlayer(); return; }
+    el.style.transition = 'transform .2s var(--ease), opacity .2s ease';
+    el.style.transform = el.style.opacity = '';
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
+})();
 $('#upnext').addEventListener('click', (e) => {
+  if (e.target.closest('#goQueue')) {
+    lastTab = 'queue';
+    closePlayer();
+    return;
+  }
   if (!e.target.closest('#goSearch')) return;
   showView('search');
   $('#sq').focus();
@@ -708,16 +880,70 @@ $('#v-queue').addEventListener('click', (e) => {
   if (btn.dataset.act === 'remove') {
     // The row slides away and fades, then it is really removed.
     r.classList.add('leaving');
-    setTimeout(async () => {
-      const j = await act('queue/remove', { uid: r.dataset.uid });
-      if (!j) r.classList.remove('leaving');
-    }, 170);
+    removeRow(r);
   }
 });
 
+function removeRow(r) {
+  setTimeout(async () => {
+    const j = await act('queue/remove', { uid: r.dataset.uid });
+    if (!j) {
+      r.classList.remove('leaving');
+      r.style.transition = r.style.transform = r.style.opacity = '';
+    }
+  }, 170);
+}
+
+// Swipe a queue row to the left to remove it (the message offers "Undo").
+(function rowSwipe() {
+  const root = $('#v-queue');
+  let r = null;
+  let x0 = 0;
+  let y0 = 0;
+  let dx = 0;
+  let axis = '';
+  root.addEventListener('touchstart', (e) => {
+    r = null;
+    const row = e.target.closest('.row');
+    if (!row || e.touches.length !== 1 || e.target.closest('.handle') || !row.querySelector('[data-act="remove"]')) return;
+    r = row;
+    x0 = e.touches[0].clientX;
+    y0 = e.touches[0].clientY;
+    dx = 0;
+    axis = '';
+  }, { passive: true });
+  root.addEventListener('touchmove', (e) => {
+    if (!r) return;
+    const x = e.touches[0].clientX - x0;
+    const y = e.touches[0].clientY - y0;
+    if (!axis && (Math.abs(x) > 8 || Math.abs(y) > 8)) axis = Math.abs(x) > Math.abs(y) ? 'x' : 'y';
+    if (axis !== 'x') return;
+    dx = Math.min(0, x);
+    r.style.transition = 'none';
+    r.style.transform = 'translateX(' + dx + 'px)';
+    r.style.opacity = String(Math.max(0.25, 1 + dx / 320));
+  }, { passive: true });
+  const end = () => {
+    if (!r) return;
+    const row = r;
+    r = null;
+    row.style.transition = 'transform .2s var(--ease), opacity .2s ease';
+    if (dx < -110) {
+      row.style.transform = 'translateX(-110%)';
+      row.style.opacity = '0';
+      removeRow(row);
+    } else {
+      row.style.transform = row.style.opacity = '';
+    }
+  };
+  root.addEventListener('touchend', end);
+  root.addEventListener('touchcancel', end);
+})();
+
+// No confirmation: the message offers "Undo".
 $('#qClear').addEventListener('click', () => {
   if (!S || S.queue.items.length <= 1) return;
-  if (confirm(t('clear_queue_confirm'))) act('queue/clear');
+  act('queue/clear');
 });
 
 // Drag and drop with the finger (handle on the left of each upcoming video).
@@ -823,11 +1049,53 @@ async function runSearch() {
     if (seq !== searchSeq) return; // a more recent search started in the meantime
     lastResults = j.results.map((r) => Object.assign({ input: r.videoId }, r));
     setResults(lastResults.length ? lastResults.map(resultRow).join('') : '<div class="hint">' + esc(t('no_results')) + '</div>', true);
+    setMore(j.next, seq);
   } catch (err) {
     if (seq === searchSeq) setResults('<div class="hint err">' + esc(err.message) + '</div>');
   }
 }
 $('#sForm').addEventListener('submit', (e) => { e.preventDefault(); runSearch(); });
+
+// More results when the bottom of the list comes into view.
+let moreToken = '';
+let moreSeq = 0;
+let moreBusy = false;
+const moreObs = 'IntersectionObserver' in window
+  ? new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) loadMore(); }, { rootMargin: '400px 0px' })
+  : null;
+function setMore(token, seq) {
+  moreToken = token || '';
+  moreSeq = seq;
+  const old = $('#sMore');
+  if (old) { if (moreObs) moreObs.unobserve(old); old.remove(); }
+  if (!moreToken || !lastResults.length) return;
+  const el = document.createElement('div');
+  el.id = 'sMore';
+  el.innerHTML = skeleton();
+  $('#sResults').appendChild(el);
+  if (moreObs) moreObs.observe(el);
+  else loadMore();
+}
+async function loadMore() {
+  if (!moreToken || moreBusy || moreSeq !== searchSeq) return;
+  moreBusy = true;
+  const seq = moreSeq;
+  try {
+    const j = await api('search?next=' + encodeURIComponent(moreToken));
+    if (seq !== searchSeq) return;
+    const seen = new Set(lastResults.map((r) => r.videoId));
+    const fresh = j.results.filter((r) => !seen.has(r.videoId)).map((r) => Object.assign({ input: r.videoId }, r));
+    const start = lastResults.length;
+    lastResults = lastResults.concat(fresh);
+    $('#sMore').insertAdjacentHTML('beforebegin', fresh.map((r, k) => resultRow(r, start + k)).join(''));
+    cascade([...document.querySelectorAll('#sResults > .row')].slice(start));
+    setMore(fresh.length ? j.next : '', seq);
+  } catch (err) {
+    if (seq === searchSeq) setMore('', seq);
+  } finally {
+    moreBusy = false;
+  }
+}
 
 // After an addition, the icon turns into a green check mark for a moment.
 const MODE_ICON = { now: 'play', next: 'playnext', end: 'plus' };
@@ -1182,13 +1450,52 @@ remoteBox.addEventListener('click', (e) => { if (e.target === remoteBox) remoteB
 
 // Android "back" button (called by the app): first closes the open panel or
 // window. Returns false if there was nothing to close.
+const BACK_MODALS = ['#remoteBox', '#listsBox', '#recentBox', '#listEditBox'];
 window.ytlBack = () => {
-  const open = ['#remoteBox', '#listsBox', '#recentBox'].map((s) => $(s)).find((m) => !m.classList.contains('hidden'));
+  const open = BACK_MODALS.map((s) => $(s)).find((m) => m && !m.classList.contains('hidden'));
   if (open) { open.classList.add('hidden'); return true; }
-  // From a tab, "back" returns to the Control screen; from there, the app goes to the background.
-  if (view !== 'now') { showView('now'); return true; }
+  // Then, like music apps: the player closes, the other tabs go back to the
+  // Queue (the home tab), and from the Queue the app goes to the background.
+  if (view === 'now') { closePlayer(); return true; }
+  if (view !== 'queue') { showView('queue'); return true; }
   return false;
 };
+
+// Does "back" still have something to do in the page (a window, the player,
+// a tab other than the Queue)?
+function backNeeded() {
+  return view !== 'queue' || BACK_MODALS.some((s) => { const m = $(s); return m && !m.classList.contains('hidden'); });
+}
+let backPushed = false;
+let backSent = null;
+function syncBack() {
+  const need = backNeeded();
+  if (native) {
+    // Android 13+: the app handles "back" only while the page needs it, so
+    // that on the Queue the system shows its "back to home" animation.
+    if (need !== backSent && native.setBackHandled) {
+      backSent = need;
+      try { native.setBackHandled(need); } catch (e) { /* older app */ }
+    }
+    return;
+  }
+  // In a browser (party guests): an entry in the history, so that "back"
+  // closes the player or goes back to the Queue instead of leaving the page.
+  if (need && !backPushed) {
+    history.pushState({ ytl: 1 }, '');
+    backPushed = true;
+  }
+}
+window.addEventListener('popstate', () => {
+  if (native) return;
+  backPushed = false;
+  if (!window.ytlBack()) { history.back(); return; }
+  setTimeout(syncBack, 260); // after the player has slid down
+});
+BACK_MODALS.forEach((s) => {
+  const m = $(s);
+  if (m) new MutationObserver(syncBack).observe(m, { attributes: true, attributeFilter: ['class'] });
+});
 
 $('#dpad').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-key]');
@@ -1233,7 +1540,7 @@ function renderGuestPerm() {
   const sig = String(lim);
   if (renderGuestPerm.sig !== sig) {
     renderGuestPerm.sig = sig;
-    if (lastResults.length) $('#sResults').innerHTML = lastResults.map(resultRow).join('');
+    if (lastResults.length) { $('#sResults').innerHTML = lastResults.map(resultRow).join(''); setMore(moreToken, moreSeq); }
   }
 }
 
@@ -1254,7 +1561,7 @@ function renderLists() {
       '<div class="a">' + esc(t(l.count > 1 ? 'n_videos' : 'n_videos_one', { n: l.count })) + '</div></div>' +
       '<div class="acts"><button class="btn small" type="button" data-l="add">' + esc(t('add')) + '</button>' +
       '<button class="btn ghost small" type="button" data-l="replace">' + esc(t('replace')) + '</button>' +
-      '<button class="ib" type="button" data-l="delete" aria-label="' + esc(t('delete')) + '">' + icon('close') + '</button></div></div>').join('')
+      '<button class="ib" type="button" data-l="edit" aria-label="' + esc(t('edit_playlist')) + '">' + icon('edit') + '</button></div></div>').join('')
     : '<div class="hint">' + esc(t('no_saved_lists')) + '</div>';
 }
 $('#qLists').addEventListener('click', () => { renderLists(); $('#listsBox').classList.remove('hidden'); });
@@ -1272,17 +1579,81 @@ $('#listsList').addEventListener('click', async (e) => {
   if (!btn) return;
   const id = btn.closest('.row').dataset.id;
   const what = btn.dataset.l;
-  if (what === 'delete') {
-    if (!confirm(t('delete_list_confirm'))) return;
-    await act('lists/delete', { id });
-    await poll();
-    renderLists();
-    return;
-  }
-  if (what === 'replace' && !confirm(t('replace_list_confirm'))) return;
+  if (what === 'edit') { openListEdit(id); return; }
   const j = await act('lists/load', { id, replace: what === 'replace' });
   if (j) { $('#listsBox').classList.add('hidden'); showView('queue'); }
 });
+
+// ------------------------------------------------ editing a saved playlist
+
+let leId = '';
+let leVideos = []; // videos of the playlist; each row keeps its old position (data-o)
+async function openListEdit(id) {
+  let j;
+  try { j = await api('lists/get', { id }); } catch (err) { toast(err.message, true); return; }
+  leId = id;
+  leVideos = j.videos;
+  $('#leName').value = j.name;
+  $('#leList').innerHTML = leVideos.map((v, i) =>
+    '<div class="row up" data-o="' + i + '"><div class="handle" aria-label="' + esc(t('move_aria')) + '">' + icon('drag') + '</div>' +
+    '<img class="th" loading="lazy" alt="" src="' + thumb(v.videoId) + '">' +
+    '<div class="txt"><div class="t">' + esc(v.title || t('youtube_video')) + '</div><div class="a">' + esc(v.author || '') + '</div></div>' +
+    '<button class="ib" type="button" data-le="remove" aria-label="' + esc(t('remove')) + '">' + icon('close') + '</button></div>').join('');
+  $('#listEditBox').classList.remove('hidden');
+}
+const closeListEdit = () => $('#listEditBox').classList.add('hidden');
+$('#leClose').addEventListener('click', closeListEdit);
+$('#listEditBox').addEventListener('click', (e) => { if (e.target.id === 'listEditBox') closeListEdit(); });
+$('#leList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-le="remove"]');
+  if (!b) return;
+  const r = b.closest('.row');
+  r.classList.add('leaving');
+  setTimeout(() => r.remove(), 170);
+});
+$('#leSave').addEventListener('click', async () => {
+  const order = [...document.querySelectorAll('#leList .row:not(.leaving)')].map((r) => Number(r.dataset.o));
+  const j = await act('lists/edit', { id: leId, name: $('#leName').value.trim(), order });
+  if (j) { closeListEdit(); await poll(); renderLists(); }
+});
+$('#leDelete').addEventListener('click', async () => {
+  if (!confirm(t('delete_list_confirm'))) return;
+  if (await act('lists/delete', { id: leId })) { closeListEdit(); await poll(); renderLists(); }
+});
+// Reorder with the handle, like the queue (the rows only move in the page).
+(function sortable(list) {
+  let held = null;
+  list.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('.handle');
+    if (!h) return;
+    e.preventDefault();
+    held = { row: h.closest('.row'), id: e.pointerId };
+    held.row.classList.add('dragging');
+    try { h.setPointerCapture(e.pointerId); } catch (err) { /* ignored */ }
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!held || e.pointerId !== held.id) return;
+    e.preventDefault();
+    const br = list.getBoundingClientRect();
+    if (e.clientY < br.top + 50) list.scrollBy(0, -10);
+    else if (e.clientY > br.bottom - 50) list.scrollBy(0, 10);
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const over = el && el.closest('#leList .row');
+    if (!over || over === held.row) return;
+    const rect = over.getBoundingClientRect();
+    const mid = rect.top + rect.height / 2;
+    const overIsAbove = !!(over.compareDocumentPosition(held.row) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (overIsAbove && e.clientY < mid) list.insertBefore(over, held.row.nextSibling);
+    else if (!overIsAbove && e.clientY > mid) list.insertBefore(over, held.row);
+  });
+  const end = (e) => {
+    if (!held || e.pointerId !== held.id) return;
+    held.row.classList.remove('dragging');
+    held = null;
+  };
+  list.addEventListener('pointerup', end);
+  list.addEventListener('pointercancel', end);
+})($('#leList'));
 
 // -------------------------------------------------------- technical log
 
@@ -1337,6 +1708,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sche
 
 applyI18n();
 renderSpeedOptions();
+syncBack();
 if (GUEST) {
   renderMe();
   if (!guestKey) showClosed();

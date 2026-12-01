@@ -14,16 +14,17 @@ The app is available in **English and French** (it follows your phone's language
 ## Features
 
 - **Pair a TV** with YouTube's TV code or by finding it on the Wi-Fi. The connection repairs itself (sleep, network loss, expired token).
-- **Queue managed by the phone**: play now, next or at the end, reorder with your finger, remove, clear. It is saved, and the video playing is never cut when you reorder.
-- **Built-in YouTube search**, no account needed, with autocomplete. Import YouTube playlists and save your own playlists in the app.
+- **Queue managed by the phone**: play now, next or at the end, reorder with your finger, remove, clear, shuffle, repeat (the queue or one song). It is saved, and the video playing is never cut when you reorder.
+- **Built-in YouTube search**, no account needed, with autocomplete and more results as you scroll. Import YouTube playlists, save your own playlists in the app and edit them (rename, reorder, remove songs).
 - **From the YouTube app**: Share → "TV: play now", "TV: play next" or "TV: add to the end".
 - **Party mode**: guests scan a QR code and control the music from their phone's browser (Android or iPhone), without installing anything. Fair queue (everyone takes turns) and limited guest rights available.
 - **Radio mode**: similar songs are added when the queue ends. TV autoplay setting.
 - **Lock screen and notification** controls, plus a **Quick Settings tile** (play/pause from the panel at the top of the screen); the phone's **volume buttons** control the TV (app open or phone locked).
 - **Recently played**: the last 100 songs, kept even after the queue is cleared, to play one again in a tap.
 - Playback speed, mute, subtitles (on/off in a tap, or always off if you want), D-pad to move around the TV's YouTube app.
-- **Update notice**: the app tells you when a new version is out on GitHub (can be turned off).
+- **Updates**: the app tells you when a new version is out on GitHub and installs it after you confirm (the check can be turned off).
 - **SponsorBlock**: skips the non-music parts of music videos.
+- Feels like a music app: the player slides up from the mini player, swipe the mini player to change song, swipe a song away to remove it, "Undo" after a mistake, and shortcuts on the app icon (remote, search, party mode).
 - Interface tinted with the colours of the video being played.
 
 ## Compatibility
@@ -36,6 +37,7 @@ The app is available in **English and French** (it follows your phone's language
 
 1. On your phone, open the [Releases](../../releases/latest) page and download the `.apk` file.
 2. Open it and allow installs from your browser. Play Protect may show a warning, since the app doesn't come from the Play Store.
+3. Later updates: the app tells you when a new version is out (Settings) and installs it itself, after you confirm.
 
 ## Getting started
 

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long press on the app icon: shortcuts to the remote, search and party mode. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_remote"
+        android:shortcutId="remote"
+        android:shortcutShortLabel="@string/sc_remote">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="fr.lnkhey.ytubelink.MainActivity"
+            android:targetPackage="fr.lnkhey.ytubelink">
+            <extra
+                android:name="fr.lnkhey.ytubelink.OPEN"
+                android:value="remote" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_search"
+        android:shortcutId="search"
+        android:shortcutShortLabel="@string/sc_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="fr.lnkhey.ytubelink.MainActivity"
+            android:targetPackage="fr.lnkhey.ytubelink">
+            <extra
+                android:name="fr.lnkhey.ytubelink.OPEN"
+                android:value="search" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_party"
+        android:shortcutId="party"
+        android:shortcutShortLabel="@string/sc_party">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="fr.lnkhey.ytubelink.MainActivity"
+            android:targetPackage="fr.lnkhey.ytubelink">
+            <extra
+                android:name="fr.lnkhey.ytubelink.OPEN"
+                android:value="party" />
+        </intent>
+    </shortcut>
+</shortcuts>

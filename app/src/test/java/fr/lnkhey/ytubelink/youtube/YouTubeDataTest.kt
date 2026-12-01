@@ -54,6 +54,16 @@ class YouTubeDataTest {
     }
 
     @Test
+    fun networkSearchNextPage() {
+        val first = YouTubeData.searchPage(http, "daft punk", null)
+        assertTrue(first.next != null)
+        val second = YouTubeData.searchPage(http, "", first.next)
+        println("search page 2: ${second.results.size} results, 1st = ${second.results.firstOrNull()?.title}")
+        assertTrue(second.results.size >= 5)
+        assertTrue(second.results.any { r -> first.results.none { it.videoId == r.videoId } })
+    }
+
+    @Test
     fun networkCaptions() {
         // Despacito: many subtitle languages.
         val tracks = YouTubeData.captionTracks(http, "kJQP7kiw5Fk")

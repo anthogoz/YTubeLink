@@ -5,4 +5,7 @@
     <string name="share_next">TV: play next</string>
     <string name="share_end">TV: add to the end</string>
     <string name="tile_label">TV play/pause</string>
+    <string name="sc_remote">Remote</string>
+    <string name="sc_search">Search</string>
+    <string name="sc_party">Party mode</string>
 </resources>

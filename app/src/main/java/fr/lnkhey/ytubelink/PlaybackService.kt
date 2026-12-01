@@ -223,7 +223,8 @@ class PlaybackService : Service() {
     private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
         this,
         1,
-        Intent(this, MainActivity::class.java),
+        // Notification and lock screen: open the app on the player.
+        Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "player"),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

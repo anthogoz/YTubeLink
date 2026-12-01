@@ -4,4 +4,7 @@
     <string name="share_next">TV : lire ensuite</string>
     <string name="share_end">TV : à la fin</string>
     <string name="tile_label">TV lecture/pause</string>
+    <string name="sc_remote">Télécommande</string>
+    <string name="sc_search">Rechercher</string>
+    <string name="sc_party">Mode soirée</string>
 </resources>

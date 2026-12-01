@@ -56,6 +56,35 @@ object SavedLists {
     @Synchronized
     fun get(id: String): SavedList? = lists.firstOrNull { it.id == id }
 
+    /** A playlist with its videos, for the editing window. */
+    @Synchronized
+    fun detailJson(id: String): JSONObject {
+        val l = get(id) ?: throw IllegalArgumentException(I18n.t("playlist_not_found"))
+        val va = JSONArray()
+        for (v in l.videos) va.put(v.toJson())
+        return JSONObject().put("id", l.id).put("name", l.name).put("videos", va)
+    }
+
+    /**
+     * Edits a playlist: new name, and its videos given by their old positions
+     * ([order]: kept videos, in their new order).
+     */
+    @Synchronized
+    fun edit(id: String, name: String, order: List<Int>): String {
+        val i = lists.indexOfFirst { it.id == id }
+        if (i < 0) throw IllegalArgumentException(I18n.t("playlist_not_found"))
+        val old = lists[i]
+        val clean = name.filter { !it.isISOControl() }.trim().take(40).ifEmpty { old.name }
+        if (lists.any { it.id != id && it.name.equals(clean, ignoreCase = true) }) {
+            throw IllegalArgumentException(I18n.t("playlist_name_taken", clean))
+        }
+        val videos = order.mapNotNull { old.videos.getOrNull(it) }
+        if (videos.isEmpty()) throw IllegalArgumentException(I18n.t("playlist_now_empty"))
+        lists[i] = SavedList(old.id, clean, videos, System.currentTimeMillis())
+        save()
+        return I18n.t("playlist_edited", clean)
+    }
+
     @Synchronized
     fun remove(id: String) {
         if (lists.removeAll { it.id == id }) save()

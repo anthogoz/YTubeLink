@@ -355,16 +355,18 @@ body.notv .timeline, body.notv .controls, body.notv .volume, body.notv .extras {
   flex: none; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
   color: var(--text); font: inherit; font-size: 13px;
 }
+/* Remote: large keys, sized from the screen width (up to 116 px). */
 .dpad {
-  display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px);
-  gap: 8px; justify-content: center; margin: 12px auto 4px; position: relative; width: max-content;
+  --dk: min(28vw, 116px);
+  display: grid; grid-template-columns: repeat(3, var(--dk)); grid-template-rows: repeat(3, var(--dk));
+  gap: 12px; justify-content: center; margin: 16px auto 12px; position: relative; width: max-content;
 }
 .dk {
-  border-radius: 20px; background: var(--panel2); display: grid; place-items: center;
-  font-weight: 700; font-size: 16px; touch-action: manipulation;
+  border-radius: 28px; background: var(--panel2); display: grid; place-items: center;
+  font-weight: 800; font-size: 26px; touch-action: manipulation;
 }
 .dk:active { transform: scale(.94); background: rgba(255, 255, 255, .16); }
-.dk .ic { width: 30px; height: 30px; }
+.dk .ic { width: 46px; height: 46px; }
 .dk.up { grid-area: 1 / 2; }
 .dk.left { grid-area: 2 / 1; }
 .dk.left .ic { transform: rotate(-90deg); }
@@ -373,7 +375,8 @@ body.notv .timeline, body.notv .controls, body.notv .volume, body.notv .extras {
 .dk.right .ic { transform: rotate(90deg); }
 .dk.down { grid-area: 3 / 2; }
 .dk.down .ic { transform: rotate(180deg); }
-.dk.back { grid-area: 3 / 1; background: transparent; color: var(--muted); }
+.dk.back { grid-area: 3 / 1; background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.dk.back .ic { width: 36px; height: 36px; }
 .inline-btns.center { justify-content: center; margin-bottom: 6px; }
 #partyCopy { display: inline-block; margin: 0; }
 .row .a .who.radio { color: var(--muted); }

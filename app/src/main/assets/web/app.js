@@ -1275,7 +1275,8 @@ $('#sSug').addEventListener('click', (e) => {
 });
 
 // ------------------------------------------------------------- keyboard
-// Keyboard open: the tabs and the mini player are hidden (kbd class).
+// Keyboard open (kbd class): the tabs are hidden, the mini player stays just
+// above the keyboard.
 // On Android, closing the keyboard with "back" keeps the field focused: this
 // is detected by the screen height coming back, and the focus is removed.
 
@@ -1284,8 +1285,17 @@ function isTextField(el) {
   if (el.tagName === 'TEXTAREA') return true;
   return el.tagName === 'INPUT' && /^(text|search|email|url|tel|number|password)$/.test(el.type);
 }
-document.addEventListener('focusin', (e) => document.body.classList.toggle('kbd', isTextField(e.target)));
-document.addEventListener('focusout', () => document.body.classList.remove('kbd'));
+document.addEventListener('focusin', (e) => { document.body.classList.toggle('kbd', isTextField(e.target)); kbLift(); });
+document.addEventListener('focusout', () => { document.body.classList.remove('kbd'); kbLift(); });
+
+// Browsers that don't shrink the page for the keyboard (Safari on iPhone):
+// how far the bottom of the visible area is from the bottom of the page.
+function kbLift() {
+  if (!vv) return;
+  const off = document.body.classList.contains('kbd')
+    ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+  document.documentElement.style.setProperty('--kb', off + 'px');
+}
 
 const vv = window.visualViewport;
 let fullH = 0;
@@ -1304,7 +1314,8 @@ function onViewport() {
   }
 }
 onViewport();
-(vv || window).addEventListener('resize', onViewport);
+(vv || window).addEventListener('resize', () => { onViewport(); kbLift(); });
+if (vv) vv.addEventListener('scroll', kbLift);
 
 // ------------------------------------------------------------------ TVs
 

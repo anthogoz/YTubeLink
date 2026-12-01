@@ -483,9 +483,13 @@ body.limited .row .handle { visibility: hidden; }
 .sg-go b { font-weight: 700; }
 .sg .ib { color: var(--muted); }
 
-/* Keyboard open: the tab bar and the mini player make room. */
-body.kbd { --tabs-h: 0px; --mini-h: 0px; }
-body.kbd .tabs, body.kbd .mini { display: none; }
+/* Keyboard open: the tab bar makes room, the mini player sits right above
+   the keyboard (--kb: keyboard height when the browser doesn't shrink the
+   page, as on iPhone; 0 in the app, where Android shrinks it). */
+body.kbd { --tabs-h: 0px; --safe-b: 0px; }
+body.kbd .tabs { display: none; }
+body.kbd .mini { bottom: calc(6px + var(--kb, 0px)); }
+body.kbd .toast { bottom: calc(var(--mini-h) + 16px + var(--kb, 0px)); }
 
 /* ------------------------------------------------------------ animations */
 /* Subtle: opacity and small moves, with a soft curve. */

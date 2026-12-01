@@ -329,6 +329,14 @@ body.has-update .tabs button[data-v="tv"]::after { content: ""; position: absolu
 .party-card { scroll-margin-top: 70px; }
 .qr { width: min(260px, 72vw); margin: 12px auto 8px; border-radius: 16px; overflow: hidden; background: #fff; }
 .qr svg { display: block; width: 100%; height: auto; }
+/* "1. Wi-Fi" / "2. Party page": which QR code is shown. */
+.seg { display: flex; gap: 4px; width: fit-content; max-width: 100%; margin: 14px auto 0; padding: 4px; border-radius: 999px; background: var(--panel2); }
+.seg button { padding: 7px 14px; border-radius: 999px; font-weight: 650; font-size: 14px; color: var(--muted); }
+.seg button.on { background: var(--acc); color: var(--on-acc); }
+.qrcap { text-align: center; }
+.showpw { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.showpw input { width: 18px; height: 18px; accent-color: var(--acc); }
+#wifiDel { align-self: center; }
 #partyCopy { display: block; margin: 0 auto 4px; }
 .purl { word-break: break-all; text-align: center; font: 13px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); margin-bottom: 6px; user-select: all; -webkit-user-select: all; }
 #partyBtn { width: 100%; margin-top: 6px; }

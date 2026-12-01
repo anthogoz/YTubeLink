@@ -516,11 +516,21 @@ function renderParty() {
   const p = S.party;
   $('#partychip').classList.toggle('hidden', !(p && p.on));
   if (!p) return;
-  const sig = JSON.stringify([p.on, p.url, p.error]);
+  const sig = JSON.stringify([p.on, p.url, p.error, p.wifi, !!p.wifiQr, qrTab]);
   if (sig === partySig) return;
   partySig = sig;
   const on = !!p.on;
   $('#partyOn').classList.toggle('hidden', !on || !p.url);
+  // Guests' Wi-Fi saved: two QR codes, "1. Wi-Fi" then "2. Party page".
+  const hasWifi = on && !!p.wifiQr;
+  const tab = hasWifi ? qrTab : 'page';
+  $('#qrTabs').classList.toggle('hidden', !hasWifi);
+  document.querySelectorAll('#qrTabs [data-qr]').forEach((b) => b.classList.toggle('on', b.dataset.qr === tab));
+  $('#wifiPane').classList.toggle('hidden', tab !== 'wifi');
+  $('#pagePane').classList.toggle('hidden', tab !== 'page');
+  $('#wifiQr').innerHTML = hasWifi ? p.wifiQr : '';
+  $('#wifiCap').textContent = hasWifi ? t('wifi_scan', { ssid: p.wifi }) : '';
+  $('#wifiSum').textContent = p.wifi || t('wifi_none');
   $('#partyQr').innerHTML = on && p.qr ? p.qr : '';
   $('#partyUrl').textContent = on && p.url ? p.url : '';
   $('#partyErr').textContent = p.error || '';
@@ -529,6 +539,39 @@ function renderParty() {
   btn.textContent = on ? t('party_stop') : t('party_start');
   btn.classList.toggle('ghost', on);
 }
+
+let qrTab = 'wifi'; // QR code shown during the party: the Wi-Fi first
+$('#qrTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-qr]');
+  if (!b) return;
+  qrTab = b.dataset.qr;
+  partySig = '';
+  renderParty();
+});
+
+// Guests' Wi-Fi window.
+$('#wifiBtn').addEventListener('click', async () => {
+  let w = { ssid: '', password: '' };
+  try { w = await api('wifi/get'); } catch (e) { /* new */ }
+  $('#wifiSsid').value = w.ssid || '';
+  $('#wifiPass').value = w.password || '';
+  $('#wifiShow').checked = false;
+  $('#wifiPass').type = 'password';
+  $('#wifiDel').classList.toggle('hidden', !w.ssid);
+  $('#wifiBox').classList.remove('hidden');
+});
+const closeWifi = () => $('#wifiBox').classList.add('hidden');
+$('#wifiClose').addEventListener('click', closeWifi);
+$('#wifiBox').addEventListener('click', (e) => { if (e.target.id === 'wifiBox') closeWifi(); });
+$('#wifiShow').addEventListener('change', (e) => { $('#wifiPass').type = e.target.checked ? 'text' : 'password'; });
+$('#wifiForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const j = await act('wifi/set', { ssid: $('#wifiSsid').value, password: $('#wifiPass').value });
+  if (j) { closeWifi(); qrTab = 'wifi'; partySig = ''; schedule(0); }
+});
+$('#wifiDel').addEventListener('click', async () => {
+  if (await act('wifi/clear')) { closeWifi(); partySig = ''; schedule(0); }
+});
 
 let renaming = null; // screenId of the TV being renamed
 function renderTvs() {
@@ -1494,7 +1537,7 @@ remoteBox.addEventListener('click', (e) => { if (e.target === remoteBox) remoteB
 
 // Android "back" button (called by the app): first closes the open panel or
 // window. Returns false if there was nothing to close.
-const BACK_MODALS = ['#remoteBox', '#listsBox', '#recentBox', '#listEditBox', '#guestsBox'];
+const BACK_MODALS = ['#remoteBox', '#listsBox', '#recentBox', '#listEditBox', '#guestsBox', '#wifiBox'];
 window.ytlBack = () => {
   const open = BACK_MODALS.map((s) => $(s)).find((m) => m && !m.classList.contains('hidden'));
   if (open) { open.classList.add('hidden'); return true; }

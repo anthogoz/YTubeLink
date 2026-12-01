@@ -207,6 +207,7 @@ object Core : LoungeClient.Listener {
         Settings.load(file("settings.json"))
         SavedLists.load(file("playlists.json"))
         History.load(file("history.json"))
+        Party.loadWifi(file("wifi.json"))
         recent.addAll(History.ids())
         loadTvs()
         loadQueue()

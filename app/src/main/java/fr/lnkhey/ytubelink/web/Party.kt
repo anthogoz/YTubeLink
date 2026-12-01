@@ -10,7 +10,9 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import fi.iki.elonen.NanoHTTPD
 import fr.lnkhey.ytubelink.I18n
 import fr.lnkhey.ytubelink.Journal
+import fr.lnkhey.ytubelink.Store
 import org.json.JSONObject
+import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.MessageDigest
@@ -32,6 +34,46 @@ object Party {
     private var qrSvg: String = ""
 
     val isOn: Boolean get() = server != null
+
+    // Guests' Wi-Fi: name and password typed once by the owner (wifi.json, on
+    // the phone only), shown as a "join this Wi-Fi" QR code during the party.
+    private var wifiFile: File? = null
+    private var wifiSsid = ""
+    private var wifiPass = ""
+    private var wifiQrFor: String? = null
+    private var wifiQrSvg = ""
+
+    @Synchronized
+    fun loadWifi(f: File) {
+        wifiFile = f
+        val o = Store.read(f) ?: return
+        wifiSsid = o.optString("ssid")
+        wifiPass = o.optString("password")
+    }
+
+    @Synchronized
+    fun setWifi(ssid: String, password: String): String {
+        val s = ssid.filter { !it.isISOControl() }.take(32)
+        val p = password.filter { !it.isISOControl() }.take(63)
+        if (s.isBlank()) throw IllegalArgumentException(I18n.t("wifi_name_needed"))
+        if (p.isNotEmpty() && p.length < 8) throw IllegalArgumentException(I18n.t("wifi_password_short"))
+        wifiSsid = s
+        wifiPass = p
+        wifiFile?.let { Store.write(it, JSONObject().put("ssid", s).put("password", p)) }
+        return I18n.t("wifi_saved")
+    }
+
+    @Synchronized
+    fun clearWifi(): String {
+        wifiSsid = ""
+        wifiPass = ""
+        wifiFile?.delete()
+        return I18n.t("wifi_removed")
+    }
+
+    /** For the owner's Wi-Fi window (filled in again). */
+    @Synchronized
+    fun wifiJson(): JSONObject = JSONObject().put("ssid", wifiSsid).put("password", wifiPass)
 
     /** A guest, recognised by a random id kept by their browser. */
     class Guest(val id: String, var name: String, var seen: Long, var admin: Boolean = false)
@@ -117,7 +159,7 @@ object Party {
     /** What the owner's interface shows: address and QR code. */
     @Synchronized
     fun stateJson(ctx: Context): JSONObject {
-        val o = JSONObject().put("on", server != null)
+        val o = JSONObject().put("on", server != null).put("wifi", wifiSsid)
         val k = key
         if (server == null || k == null) return o
         val ip = localIp(ctx)
@@ -132,6 +174,14 @@ object Party {
         }
         o.put("url", url)
         o.put("qr", qrSvg)
+        if (wifiSsid.isNotEmpty()) {
+            val text = WifiQr.payload(wifiSsid, wifiPass)
+            if (text != wifiQrFor) {
+                wifiQrSvg = qr(text)
+                wifiQrFor = text
+            }
+            o.put("wifiQr", wifiQrSvg)
+        }
         o.put("guests", guestsJson())
         return o
     }

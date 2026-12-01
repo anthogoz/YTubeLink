@@ -186,11 +186,22 @@
       <b data-i18n="party_title">Party mode</b>
       <p class="hint" data-i18n="party_desc">Your friends scan a QR code and control the music from their phone.</p>
       <div id="partyOn" class="hidden">
-        <div id="partyQr" class="qr"></div>
-        <div id="partyUrl" class="purl"></div>
-        <div class="inline-btns center">
-          <button id="partyShare" class="btn small hidden" type="button" data-i18n="share_link">Share the link</button>
-          <button id="partyCopy" class="btn ghost small" type="button" data-i18n="copy_link">Copy the link</button>
+        <!-- With the guests' Wi-Fi saved: 1. join the Wi-Fi, 2. open the party page. -->
+        <div id="qrTabs" class="seg hidden">
+          <button type="button" data-qr="wifi" data-i18n="qr_tab_wifi">1. Wi-Fi</button>
+          <button type="button" data-qr="page" data-i18n="qr_tab_page">2. Party page</button>
+        </div>
+        <div id="wifiPane" class="hidden">
+          <div id="wifiQr" class="qr"></div>
+          <p id="wifiCap" class="hint qrcap"></p>
+        </div>
+        <div id="pagePane">
+          <div id="partyQr" class="qr"></div>
+          <div id="partyUrl" class="purl"></div>
+          <div class="inline-btns center">
+            <button id="partyShare" class="btn small hidden" type="button" data-i18n="share_link">Share the link</button>
+            <button id="partyCopy" class="btn ghost small" type="button" data-i18n="copy_link">Copy the link</button>
+          </div>
         </div>
         <p class="hint" data-i18n-html="party_wifi_hint"></p>
         <p class="hint" data-i18n-html="party_chrome_hint"></p>
@@ -199,6 +210,10 @@
         <span><span data-i18n="fair_queue">Fair queue</span><small data-i18n="fair_desc">Songs added “at the end” take turns between people.</small></span>
         <input type="checkbox" data-set="fair">
       </label>
+      <button id="wifiBtn" class="switch-row linkrow" type="button">
+        <span><span data-i18n="wifi_title">Guests’ Wi-Fi</span><small id="wifiSum"></small></span>
+        <svg class="ic chev"><use href="#i-up"/></svg>
+      </button>
       <button id="guestsBtn" class="switch-row linkrow" type="button">
         <span><span data-i18n="guests_and_rights">Guests and rights</span><small id="guestsSum"></small></span>
         <svg class="ic chev"><use href="#i-up"/></svg>
@@ -293,6 +308,20 @@
     <button id="leSave" class="btn" type="button" data-i18n="save">Save</button>
     <button id="leDelete" class="btn ghost small danger" type="button" data-i18n="delete_playlist">Delete the playlist</button>
   </div>
+</div>
+
+<!-- Guests' Wi-Fi: shown as a "join this Wi-Fi" QR code during the party. -->
+<div id="wifiBox" class="modal hidden">
+  <form id="wifiForm" class="sheet" autocomplete="off">
+    <div class="vhead"><b data-i18n="wifi_title">Guests’ Wi-Fi</b><button id="wifiClose" class="ib" type="button" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <p class="hint" data-i18n="wifi_hint">During the party, a QR code lets guests join this Wi-Fi in one scan, before opening the party page.</p>
+    <input id="wifiSsid" maxlength="32" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:wifi_ssid_ph,aria-label:wifi_ssid_ph">
+    <input id="wifiPass" type="password" maxlength="63" autocapitalize="off" spellcheck="false" data-i18n-attr="placeholder:wifi_pass_ph,aria-label:wifi_pass_ph">
+    <label class="showpw"><input id="wifiShow" type="checkbox"> <span data-i18n="wifi_show">Show the password</span></label>
+    <p class="hint" data-i18n="wifi_private">Kept on this phone only. No password for an open network. With your phone’s hotspot, type its name and password.</p>
+    <button class="btn" type="submit" data-i18n="save">Save</button>
+    <button id="wifiDel" class="btn ghost small danger hidden" type="button" data-i18n="wifi_delete">Remove this Wi-Fi</button>
+  </form>
 </div>
 
 <!-- Party guests: who is connected (admins), and what guests may do. -->

@@ -143,6 +143,12 @@ class WebServer(
 
             "party/start" -> ok(Party.start(ctx))
 
+            "wifi/get" -> json(Party.wifiJson())
+
+            "wifi/set" -> ok(Party.setWifi(b.optString("ssid"), b.optString("password")))
+
+            "wifi/clear" -> ok(Party.clearWifi())
+
             "party/stop" -> {
                 Party.stop()
                 ok(I18n.t("party_off"))

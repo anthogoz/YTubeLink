@@ -7,7 +7,7 @@ The app is available in **English and French** (it follows your phone's language
 <p align="center">
   <img src="docs/screenshots/control.png" width="23%" alt="Playback controls and dynamic theme" />
   <img src="docs/screenshots/queue.png" width="23%" alt="Queue with party guests and radio mode" />
-  <img src="docs/screenshots/search.png" width="23%" alt="Built-in YouTube search" />
+  <img src="docs/screenshots/search.png" width="23%" alt="Built-in YouTube search: tap a song to add it" />
   <img src="docs/screenshots/party.png" width="23%" alt="Paired TVs and Party mode QR code" />
 </p>
 
@@ -15,14 +15,15 @@ The app is available in **English and French** (it follows your phone's language
 
 - **Pair a TV** with YouTube's TV code or by finding it on the Wi-Fi. The connection repairs itself (sleep, network loss, expired token).
 - **Queue managed by the phone**: play now, next or at the end, reorder with your finger, remove, clear, shuffle, repeat (the queue or one song). It is saved, and the video playing is never cut when you reorder.
-- **Built-in YouTube search**, no account needed, with autocomplete and more results as you scroll. Import YouTube playlists, save your own playlists in the app and edit them (rename, reorder, remove songs).
+- **Your queue comes first**: if the TV starts one of its own suggestions (autoplay) while songs are still waiting, the app goes straight back to your next song. The TV's autoplay only takes over once the queue is empty.
+- **Built-in YouTube search**, no account needed, with autocomplete and more results as you scroll. Tap a song to add it to the queue (the message tells you when it will play); the ⋮ button gives the other choices in words: play next, play now, radio. Import YouTube playlists, save your own playlists in the app and edit them (rename, reorder, remove songs).
 - **From the YouTube app**: Share → "TV: play now", "TV: play next" or "TV: add to the end".
 - **Party mode**: guests scan a QR code (and first, if you want, a QR code that connects them to your Wi-Fi) and control the music from their phone's browser (Android or iPhone), without installing anything. Fair queue (everyone takes turns), detailed guest rights (add, play next, pause, skip, volume, reorder, remove…), guests promoted to admin, votes to skip a song and 👍 to move a song up.
-- **Radio of a song**: one tap in the search plays a song, followed by similar songs (YouTube's mix).
+- **Radio of a song** (⋮ menu of a search result): the song plays now, followed by about 25 similar songs (YouTube's mix), after the songs already waiting.
 - **Radio mode**: similar songs are added when the queue ends. TV autoplay setting.
 - **Lock screen and notification** controls, plus a **Quick Settings tile** (play/pause from the panel at the top of the screen); the phone's **volume buttons** control the TV (app open or phone locked).
 - **Recently played**: the last 100 songs, kept even after the queue is cleared, to play one again in a tap.
-- Mute, subtitles (on/off in a tap, or always off if you want), D-pad to move around the TV's YouTube app.
+- Mute, subtitles (on/off in a tap, or always off if you want), and a D-pad to move around the TV's YouTube app (remote icon in the bottom right corner of the player).
 - **Updates**: the app tells you when a new version is out on GitHub and installs it after you confirm (the check can be turned off).
 - **SponsorBlock**: skips the non-music parts of music videos.
 - Feels like a music app: the player slides up from the mini player, swipe the mini player to change song, swipe a song away to remove it, "Undo" after a mistake, and shortcuts on the app icon (remote, search, party mode).
@@ -45,7 +46,7 @@ The app is available in **English and French** (it follows your phone's language
 1. Allow notifications: they carry the lock screen controls.
 2. **Settings** tab → **Add a TV**: type the code shown by the TV's YouTube app (Settings → Link with TV code), or tap **Search the Wi-Fi**.
 3. Allow running in the background, so the connection holds with the screen off.
-4. Look for a song in **Search**, or share a video from the YouTube app.
+4. Look for a song in **Search** and tap it to add it to the queue, or share a video from the YouTube app.
 
 If something goes wrong: **Settings** → **Help** → **Show the log** → **Copy**, and attach this log to your report.
 
@@ -81,7 +82,7 @@ On GitHub Actions, the same values come from the `KEYSTORE_BASE64` (the file in 
 - Android app in Kotlin, without AndroidX. Dependencies: OkHttp, NanoHTTPD and ZXing (QR code).
 - The interface is a local web page (`app/src/main/assets/web`) served by NanoHTTPD and shown in a WebView. Party mode opens a second server, protected by a key, for guests.
 - Connection to the TV through YouTube's "Lounge" API, the protocol behind "Link with TV code". Discovery on the Wi-Fi through DIAL.
-- The real queue lives on the phone: the TV only gets the current video and the next one.
+- The real queue lives on the phone: the TV only gets the current video and the next one. If the TV wanders off (its autoplay), the app brings it back to the queue.
 - Search, suggestions and playlists through youtube.com's internal API (InnerTube), without an account.
 - Translations: `I18n.kt` for the app's messages, `assets/web/i18n.js` for the interface. Adding a language means adding a table to both (a test checks that every text exists in every language).
 

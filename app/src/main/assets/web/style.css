@@ -116,7 +116,7 @@ main { padding: 12px var(--gut) 24px; max-width: 640px; margin: 0 auto; }
   padding-bottom: 40px; /* room for the remote button */
 }
 /* Remote: a discreet icon in the bottom right corner of the player. */
-.remote-btn { position: absolute; right: -8px; bottom: -4px; color: var(--muted); }
+.ib.remote-btn { position: absolute; right: -8px; bottom: -4px; color: var(--muted); }
 .remote-btn .ic { width: 22px; height: 22px; }
 h2 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin: 8px 0 14px; }
 h3 { font-size: 15px; margin: 22px 0 6px; }

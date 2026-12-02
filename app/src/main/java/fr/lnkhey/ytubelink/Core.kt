@@ -25,7 +25,6 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -1386,40 +1385,7 @@ object Core : LoungeClient.Listener {
         changed()
     }
 
-    private val SPEEDS = listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
-
-    private var speedLatch: CountDownLatch? = null // waiting for the TV's answer (setSpeed)
-
-    /**
-     * Asks the TV for a speed and waits for its answer (onPlaybackSpeedChanged,
-     * 4 s at most): some TVs, like youtube.com/tv, ignore it. Network wait:
-     * outside the lock. Returns the message, or throws if the TV didn't follow.
-     */
-    /** Playback speed on the TV ("setPlaybackSpeed" command). */
-    fun setSpeed(value: Double): String {
-        val s = SPEEDS.minByOrNull { Math.abs(it - value) } ?: 1.0
-        val latch = CountDownLatch(1)
-        synchronized(this) {
-            if (activeTv() == null) throw IllegalArgumentException(I18n.t("no_tv"))
-            if (Math.abs(pb.speed - s) < 0.01) return I18n.t("speed_changed", speedLabel(s))
-            speedLatch = latch
-            lounge.command("setPlaybackSpeed", mapOf("playbackSpeed" to s.toString()))
-        }
-        val answered = latch.await(4, TimeUnit.SECONDS)
-        synchronized(this) {
-            speedLatch = null
-            if (Math.abs(pb.speed - s) < 0.01) return I18n.t("speed_changed", speedLabel(s))
-            Journal.log(TAG, "speed: the TV didn't take ${s}x (" + (if (answered) "it answered ${pb.speed}x" else "no answer") + ")")
-            changed()
-        }
-        throw IllegalArgumentException(I18n.t("speed_unsupported"))
-    }
-
-    private fun speedLabel(s: Double): String {
-        val txt = if (s % 1.0 == 0.0) s.toInt().toString() else s.toString()
-        return (if (I18n.lang() == "fr") txt.replace('.', ',') else txt) + "\u00d7"
-    }
-
+    /** The TV changed its speed (its own menu): the position moves at that speed. */
     private fun applySpeed(s: Double) {
         // From now on the position moves at the new speed.
         pb.position = pb.positionNow()
@@ -1481,7 +1447,6 @@ object Core : LoungeClient.Listener {
                     applySpeed(s)
                     lounge.command("getNowPlaying") // to resync the position
                 }
-                speedLatch?.countDown() // the TV answered (setSpeed)
                 changed()
             }
             "onAutoplayModeChanged" -> {

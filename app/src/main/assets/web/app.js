@@ -174,19 +174,11 @@ if (GUEST) {
 
 // ------------------------------------------------------------- language
 
-const fmtSpeed = (s) => (LANG === 'fr' ? String(s).replace('.', ',') : String(s)) + '×';
-const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-function renderSpeedOptions() {
-  $('#speed').innerHTML = SPEEDS.map((v) =>
-    '<option value="' + v + '">' + esc(v === 1 ? t('speed_normal', { x: fmtSpeed(v) }) : fmtSpeed(v)) + '</option>').join('');
-}
-
 // Switches the whole interface to [lang] without reloading the page.
 function setLang(lang) {
   if (lang === LANG) return;
   LANG = lang;
   applyI18n();
-  renderSpeedOptions();
   qSig = ''; tvSig = ''; partySig = ''; remSig = '';
   delete $('#upnext').dataset.html;
   if (lastResults.length) setResults(lastResults.map(resultRow).join(''));
@@ -396,11 +388,6 @@ function renderNow() {
   $('#bMute').classList.toggle('on', muted);
   $('#muteTxt').textContent = muted ? t('muted') : t('mute');
   $('#bMute').setAttribute('aria-label', muted ? t('unmute_aria') : t('mute_aria'));
-  // While the TV is asked, show the chosen speed; then the TV's real one.
-  const sp = Date.now() < speedHold ? speedWanted : (p.speed || 1);
-  $('#speedPill').classList.toggle('on', sp !== 1);
-  $('#speedTxt').textContent = fmtSpeed(sp);
-  if (Date.now() > speedHold) $('#speed').value = String(sp);
 
   const seek = $('#seek');
   if (!seeking) seek.max = String(p.dur > 0 ? p.dur : 1);
@@ -445,9 +432,6 @@ function setHtml(el, html, anim) {
   el.innerHTML = html;
   if (anim && !first) replay(el, anim);
 }
-
-let speedHold = 0; // while the speed changes, don't overwrite the choice
-let speedWanted = 1;
 
 // The mini player is the way to the Control screen: shown on every tab as
 // soon as there is a TV (or something playing), even when nothing plays.
@@ -677,7 +661,7 @@ function renderAddTv() {
   $('#addTv').classList.toggle('hidden', !open);
   $('#addTvBtn').classList.toggle('hidden', open);
   $('#addTvClose').classList.toggle('hidden', !has);
-  $('#remoteRow').classList.toggle('hidden', !S.tv);
+  $('#remoteBtn').classList.toggle('hidden', !S.tv);
 }
 function closeAddTv() {
   addTvOpen = false;
@@ -937,16 +921,6 @@ $('#ccOff').addEventListener('click', () => act('control', { action: 'cc' }));
 $('#bMute').addEventListener('click', () => {
   const wasMuted = !!S && (S.pb.muted || S.pb.vol === 0);
   act('control', { action: 'mute' }, wasMuted ? t('sound_back') : t('sound_off'));
-});
-$('#speed').addEventListener('change', async (e) => {
-  const value = Number(e.target.value);
-  speedWanted = value;
-  speedHold = Date.now() + 8000;
-  if (S) renderNow();
-  // The app waits for the TV's answer: an error if it ignored the speed.
-  await act('control', { action: 'speed', value }, t('speed_set', { x: fmtSpeed(value) }));
-  speedHold = 0;
-  schedule(0);
 });
 $('#tvAutoplay').addEventListener('change', (e) => {
   autoplayHold = Date.now() + 2000;
@@ -1883,7 +1857,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sche
 // ---------------------------------------------------------------- start
 
 applyI18n();
-renderSpeedOptions();
 syncBack();
 if (GUEST) {
   renderMe();

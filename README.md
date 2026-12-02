@@ -21,7 +21,7 @@ The app is available in **English and French** (it follows your phone's language
 - **Radio mode**: similar songs are added when the queue ends. TV autoplay setting.
 - **Lock screen and notification** controls, plus a **Quick Settings tile** (play/pause from the panel at the top of the screen); the phone's **volume buttons** control the TV (app open or phone locked).
 - **Recently played**: the last 100 songs, kept even after the queue is cleared, to play one again in a tap.
-- Playback speed, mute, subtitles (on/off in a tap, or always off if you want), D-pad to move around the TV's YouTube app.
+- Mute, subtitles (on/off in a tap, or always off if you want), D-pad to move around the TV's YouTube app.
 - **Updates**: the app tells you when a new version is out on GitHub and installs it after you confirm (the check can be turned off).
 - **SponsorBlock**: skips the non-music parts of music videos.
 - Feels like a music app: the player slides up from the mini player, swipe the mini player to change song, swipe a song away to remove it, "Undo" after a mistake, and shortcuts on the app icon (remote, search, party mode).

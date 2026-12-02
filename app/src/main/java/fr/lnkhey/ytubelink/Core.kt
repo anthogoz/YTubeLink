@@ -165,6 +165,8 @@ object Core : LoungeClient.Listener {
     private var external = false // the TV plays something outside our queue
     private var pendingVideo: String? = null
     private var pendingUntil = 0L
+    private var pbCpn = "" // playback id ("cpn") of the TV's latest events: tells old events apart
+    private var posAskAt = 0L // last time we asked the TV where it is (posTick)
     private var lastSave = 0L
     private var version = 0L
 
@@ -229,6 +231,7 @@ object Core : LoungeClient.Listener {
                 "SponsorBlock" to ::sbTick,
                 "subtitles" to ::ccTick,
                 "repeat" to ::repeatTick,
+                "position" to ::posTick,
             )) {
                 try {
                     tick()
@@ -436,6 +439,7 @@ object Core : LoungeClient.Listener {
         external = false
         tvNext = null
         pendingVideo = null
+        pbCpn = ""
         pb.videoId = null
         pb.state = -1
         pb.position = 0.0
@@ -1608,26 +1612,31 @@ object Core : LoungeClient.Listener {
         val prevState = pb.state
         val prevLeft = if (pb.duration > 0) pb.duration - pb.positionNow() else Double.MAX_VALUE
         val prevAge = now() - pb.updatedAt
-        if (d != null) applyPlayback(d)
-        if (vid == null) {
-            if (pendingVideo == null || now() > pendingUntil) {
-                pb.videoId = null
-                pb.state = -1
-            }
+        val pending = pendingVideo
+        if (pending != null && vid != pending && now() < pendingUntil) {
+            // Old state received just before our command was applied: ignore
+            // it entirely (its position and duration are the old video's).
             changed()
             return
         }
-        val pending = pendingVideo
-        if (pending != null) {
-            if (vid == pending) {
-                pendingVideo = null
-            } else if (now() < pendingUntil) {
-                // Old state received just before our command was applied.
-                changed()
-                return
-            } else {
-                pendingVideo = null
-            }
+        pendingVideo = null
+        if (vid != null && vid != prevVid) {
+            // Another video: don't keep the previous one's position and
+            // duration until the TV gives them (the bar stayed stuck at the
+            // old song's end, and that duration could even be saved for this one).
+            pb.position = 0.0
+            pb.updatedAt = now()
+            pb.duration = knownDuration(vid)
+        }
+        if (d != null) {
+            applyPlayback(d)
+            d.optString("cpn").let { if (it.isNotEmpty()) pbCpn = it }
+        }
+        if (vid == null) {
+            pb.videoId = null
+            pb.state = -1
+            changed()
+            return
         }
         // The TV left the previous video by itself, at its end (its next
         // video or its autoplay), not because someone chose another one.
@@ -1706,6 +1715,25 @@ object Core : LoungeClient.Listener {
         changed()
     }
 
+    /** Duration of a video if we already know it (queue or search), otherwise 0. */
+    private fun knownDuration(videoId: String): Double =
+        items.firstOrNull { it.videoId == videoId && it.duration > 0 }?.duration
+            ?: metaCache[videoId]?.duration?.takeIf { it > 0 }
+            ?: 0.0
+
+    /**
+     * Every second: while playing, if the TV has said nothing for a minute,
+     * ask where it really is. Our position is an estimate, and the TV doesn't
+     * always report everything (pauses to load, its own skips…).
+     */
+    @Synchronized
+    private fun posTick() {
+        if (pb.state != 1 || !loungeConnected || !screenOnline || pendingVideo != null) return
+        if (now() - pb.updatedAt < 60_000 || now() - posAskAt < 60_000) return
+        posAskAt = now()
+        lounge.command("getNowPlaying")
+    }
+
     private fun findNear(videoId: String): Int {
         if (items.isEmpty()) return -1
         val start = current.coerceAtLeast(0)
@@ -1720,6 +1748,17 @@ object Core : LoungeClient.Listener {
 
     private fun onStateChange(d: JSONObject?) {
         if (d == null) return
+        val cpn = d.optString("cpn")
+        if (pendingVideo != null && now() < pendingUntil) {
+            // Our video is starting: a state of the old one (same playback id,
+            // or "ended") would put its position on the bar, and "ended" could
+            // even make endCheck skip the new song.
+            if ((cpn.isNotEmpty() && cpn == pbCpn) || d.optString("state") == "0") {
+                Journal.log(TAG, "old state ignored (the new video is starting)")
+                return
+            }
+        }
+        if (cpn.isNotEmpty()) pbCpn = cpn
         val previous = pb.state
         applyPlayback(d)
         if (pb.state == 1) pb.ad = false // the video is back: no more ad

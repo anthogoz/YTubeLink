@@ -403,7 +403,7 @@ function renderNow() {
   if (Date.now() > speedHold) $('#speed').value = String(sp);
 
   const seek = $('#seek');
-  if (!seeking) seek.max = String(Math.max(1, Math.floor(p.dur || 0)));
+  if (!seeking) seek.max = String(p.dur > 0 ? p.dur : 1);
   if (!volDragging && p.vol >= 0) { $('#vol').value = p.vol; paintRange($('#vol')); }
 
   const tv = S.tv;
@@ -691,14 +691,15 @@ function paintRange(el) {
   el.style.setProperty('--pct', pct + '%');
 }
 
-// Moves the progress bar between two polls.
+// Moves the progress bar between two polls: smoothly (not by whole seconds),
+// and empty while the length of the video is still unknown (it looked full).
 setInterval(() => {
   if (!S) return;
   const pos = posNow();
   const dur = S.pb.dur || 0;
   const seek = $('#seek');
   if (!seeking) {
-    seek.value = String(Math.floor(pos));
+    seek.value = String(dur > 0 ? pos : 0);
     $('#tpos').textContent = fmt(pos);
   }
   paintRange(seek);

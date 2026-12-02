@@ -196,6 +196,19 @@ object YouTubeData {
     }
 
     /**
+     * "Radio" of a song: YouTube's mix of it (RD + video id), the song itself
+     * first, then similar songs. Without a mix, the "Up next" suggestions.
+     */
+    fun mix(http: OkHttpClient, videoId: String, max: Int = 50): List<SearchResult> {
+        val body = JSONObject().put("videoId", videoId).put("playlistId", "RD$videoId")
+        val root = innertube(http, "next", body, I18n.t("suggestions_unavailable"))
+        val out = ArrayList<SearchResult>()
+        collectPanel(root, out, HashSet())
+        if (out.none { it.videoId != videoId }) return related(http, videoId).take(max)
+        return out.take(max)
+    }
+
+    /**
      * Videos of a playlist (up to [max]). Regular playlists are read page by
      * page; mixes (RD…) only open with the "next" endpoint.
      */

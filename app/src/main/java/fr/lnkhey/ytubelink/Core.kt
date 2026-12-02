@@ -547,11 +547,13 @@ object Core : LoungeClient.Listener {
         saveQueue()
         changed()
         maybeRadio()
+        // How many songs play before this one (said in the message).
+        val ahead = endAt - current - 1
         return when {
             started -> I18n.t("playing_on_tv")
-            mode == "next" -> I18n.t("plays_next")
-            endAt in 0 until items.size - 1 -> I18n.t("added_in_turn", endAt - current)
-            else -> I18n.t("added_at_end")
+            mode == "next" || ahead <= 0 -> I18n.t("plays_next")
+            ahead == 1 -> I18n.t("added_after_one")
+            else -> I18n.t("added_after", ahead)
         }
     }
 
@@ -655,6 +657,41 @@ object Core : LoungeClient.Listener {
         if (!maybeAutostart()) syncNext()
         saveQueue()
         changed()
+    }
+
+    /** Similar songs for a song's radio (network call: outside the lock). */
+    fun fetchMix(videoId: String): List<SearchResult> = YouTubeData.mix(http, videoId)
+
+    /**
+     * "Radio" from a song (search button): it plays now, then [similar] songs
+     * (YouTube's mix) come after the songs already waiting, like the radio
+     * mode's ones (by = RADIO, so people's additions still go before them).
+     * One radio at a time: they replace the previous radio's upcoming songs.
+     * Can be undone.
+     */
+    @Synchronized
+    fun startRadio(videoId: String, meta: VideoMeta?, similar: List<SearchResult>, by: String): String {
+        if (similar.none { it.videoId != videoId }) throw IllegalArgumentException(I18n.t("suggestions_unavailable"))
+        val known = meta ?: metaCache[videoId]
+        if (known != null && !metaCache.containsKey(videoId)) metaCache[videoId] = known
+        snapshot()
+        items.subList((current + 1).coerceIn(0, items.size), items.size).removeAll { it.by == RADIO || it.by == AUTOPLAY }
+        val at = if (current >= 0) current + 1 else items.size
+        items.add(at, QueueItem(newUid(), videoId, known?.title ?: "", known?.author ?: "", known?.duration ?: 0.0, by))
+        val waiting = items.drop(at).map { it.videoId }.toHashSet()
+        var n = 0
+        for (v in similar) {
+            if (!waiting.add(v.videoId)) continue // the song itself, or already waiting
+            if (!metaCache.containsKey(v.videoId)) metaCache[v.videoId] = VideoMeta(v.title, v.author, v.duration)
+            items.add(QueueItem(newUid(), v.videoId, v.title, v.author, v.duration, RADIO))
+            n++
+        }
+        Journal.log(TAG, "${by.ifEmpty { "host" }} starts a radio from $videoId ($n similar songs)")
+        playIndex(at, 0.0)
+        saveQueue()
+        changed()
+        if (known == null) resolveMeta(videoId)
+        return I18n.t("radio_started", n)
     }
 
     /** A video starts: for the radio (no repeats) and the history. */

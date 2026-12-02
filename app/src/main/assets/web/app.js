@@ -847,7 +847,7 @@ function closePlayer() {
 // the app icon ("remote", "search", "party"). Without a TV: Settings.
 window.ytlOpen = (at) => {
   if (!S) return;
-  ['#remoteBox', '#listsBox', '#recentBox'].forEach((s) => $(s).classList.add('hidden'));
+  ['#rowMenu', '#remoteBox', '#listsBox', '#recentBox'].forEach((s) => $(s).classList.add('hidden'));
   if ((at === 'player' || at === 'remote') && !S.tv) at = 'tv';
   if (at === 'player') showView('now');
   else if (at === 'remote') { showView('now'); $('#remoteBox').classList.remove('hidden'); }
@@ -1066,18 +1066,30 @@ function chBadge(b) {
 function resultRow(r, i) {
   const big = r.videoId ? 'https://i.ytimg.com/vi/' + encodeURIComponent(r.videoId) + '/hqdefault.jpg' : '';
   const title = r.link ? t(r.list ? 'playlist_link' : 'youtube_link') : r.title;
+  // The whole card adds to the queue (people tap the title or the picture,
+  // not small icons); ⋮ opens the other choices, written out.
+  const more = rowModes(r).some((m) => m !== 'end');
   return '<div class="row res" data-i="' + i + '">' +
     (r.videoId
       ? '<div class="thw"><img loading="lazy" alt="" src="' + big + '">' +
-        (r.dur > 0 ? '<span class="dur">' + fmt(r.dur) + '</span>' : '') + '</div>'
+        (r.dur > 0 ? '<span class="dur">' + fmt(r.dur) + '</span>' : '') +
+        '<span class="okb">' + icon('check') + '</span></div>'
       : '') +
     '<div class="txt"><div class="t">' + esc(title) + '</div>' +
-    '<div class="a"><span class="name">' + esc(r.author) + '</span>' + chBadge(r.badge) + '</div>' +
-    '<div class="acts3">' +
-    (!can('jump') ? '' : '<button class="ib" type="button" data-mode="now" aria-label="' + esc(t('play_now')) + '">' + icon('play') + '</button>' +
-    '<button class="ib" type="button" data-mode="next" aria-label="' + esc(t('play_next')) + '">' + icon('playnext') + '</button>') +
-    (!can('add') ? '' : '<button class="ib" type="button" data-mode="end" aria-label="' + esc(t('add_to_end')) + '">' + icon('plus') + '</button>') +
-    '</div></div></div>';
+    '<div class="a"><span class="name">' + esc(r.author) + '</span>' + chBadge(r.badge) + '</div></div>' +
+    (more ? '<button class="ib more" type="button" data-more aria-label="' + esc(t('more_options')) + '">' + icon('more') + '</button>' : '') +
+    '</div>';
+}
+
+// What can be done with a result, according to the guest's rights.
+function rowModes(r) {
+  const modes = [];
+  if (can('add')) modes.push('end');
+  if (can('jump')) {
+    modes.push('next', 'now');
+    if (r.videoId && !r.list) modes.push('radio'); // radio: this song, then similar ones
+  }
+  return modes;
 }
 
 const sq = $('#sq');
@@ -1163,29 +1175,68 @@ async function loadMore() {
   }
 }
 
-// After an addition, the icon turns into a green check mark for a moment.
-const MODE_ICON = { now: 'play', next: 'playnext', end: 'plus' };
-$('#sResults').addEventListener('click', (e) => addFromRow(e, lastResults));
+$('#sResults').addEventListener('click', (e) => rowClick(e, lastResults));
 
-// "Play now / next / at the end" buttons of a result row (search, history).
-async function addFromRow(e, list) {
-  const btn = e.target.closest('[data-mode]');
-  if (!btn || btn.disabled) return;
-  const r = list[Number(btn.closest('.row').dataset.i)];
+// A tap on a result card (search, recently played): adds the song to the
+// queue; ⋮ (or a guest who may not add) opens the menu of choices.
+function rowClick(e, list) {
+  const row = e.target.closest('.row.res');
+  const r = row && list[Number(row.dataset.i)];
   if (!r) return;
-  const mode = btn.dataset.mode;
-  const body = { input: r.input, mode };
+  if (e.target.closest('[data-more]') || !can('add')) {
+    if (rowModes(r).length) openRowMenu(r, row);
+    return;
+  }
+  addRow(r, 'end', row);
+}
+
+// Sends the choice (now, next, end, radio); the card shows a check mark.
+async function addRow(r, mode, row) {
+  if (row.dataset.busy) return;
+  const radio = mode === 'radio';
+  const body = radio ? { videoId: r.videoId } : { input: r.input, mode };
   if (r.videoId) { body.title = r.title; body.author = r.author; body.dur = r.dur; }
   if (r.list) toast(t('importing_playlist'));
-  btn.disabled = true;
-  const j = await act('add', body);
-  btn.disabled = false;
+  if (radio) toast(t('radio_loading'));
+  row.dataset.busy = '1';
+  row.classList.add('busy');
+  const j = await act(radio ? 'radio' : 'add', body);
+  delete row.dataset.busy;
+  row.classList.remove('busy');
   if (!j) return;
-  btn.innerHTML = icon('check');
-  btn.classList.add('done');
-  clearTimeout(btn.doneTimer);
-  btn.doneTimer = setTimeout(() => { btn.innerHTML = icon(MODE_ICON[mode]); btn.classList.remove('done'); }, 1500);
+  if (navigator.vibrate) navigator.vibrate(12);
+  row.classList.add('added');
+  clearTimeout(row.doneTimer);
+  row.doneTimer = setTimeout(() => row.classList.remove('added'), 1600);
 }
+
+// Menu of a song: its choices written out, the main one (add) first.
+const MENU = {
+  end: { icon: 'plus', label: 'add_to_queue' },
+  next: { icon: 'playnext', label: 'play_next', sub: 'next_sub' },
+  now: { icon: 'play', label: 'play_now', sub: 'now_sub' },
+  radio: { icon: 'radio', label: 'start_radio', sub: 'radio_sub' },
+};
+let menuFor = null;
+function openRowMenu(r, row) {
+  menuFor = { r, row };
+  $('#rmArt').src = r.videoId ? 'https://i.ytimg.com/vi/' + encodeURIComponent(r.videoId) + '/mqdefault.jpg' : '';
+  $('#rmTitle').textContent = r.link ? t(r.list ? 'playlist_link' : 'youtube_link') : r.title;
+  $('#rmAuthor').textContent = r.author || '';
+  $('#rmList').innerHTML = rowModes(r).map((m, i) => {
+    const it = MENU[m];
+    return '<button class="mi' + (i === 0 ? ' main' : '') + '" type="button" data-mode="' + m + '">' + icon(it.icon) +
+      '<span>' + esc(t(it.label)) + (it.sub ? '<small>' + esc(t(it.sub)) + '</small>' : '') + '</span></button>';
+  }).join('');
+  $('#rowMenu').classList.remove('hidden');
+}
+$('#rmList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (!b || !menuFor) return;
+  $('#rowMenu').classList.add('hidden');
+  addRow(menuFor.r, b.dataset.mode, menuFor.row);
+});
+$('#rowMenu').addEventListener('click', (e) => { if (e.target.id === 'rowMenu') $('#rowMenu').classList.add('hidden'); });
 
 // ------------------------------------------------------ recently played
 
@@ -1207,7 +1258,7 @@ async function openRecent() {
   cascade([...document.querySelectorAll('#recentList .row')]);
 }
 $('#qRecent').addEventListener('click', openRecent);
-$('#recentList').addEventListener('click', (e) => addFromRow(e, recent));
+$('#recentList').addEventListener('click', (e) => rowClick(e, recent));
 $('#recentClose').addEventListener('click', () => $('#recentBox').classList.add('hidden'));
 $('#recentBox').addEventListener('click', (e) => { if (e.target.id === 'recentBox') $('#recentBox').classList.add('hidden'); });
 $('#recentClear').addEventListener('click', async () => {
@@ -1527,7 +1578,7 @@ remoteBox.addEventListener('click', (e) => { if (e.target === remoteBox) remoteB
 
 // Android "back" button (called by the app): first closes the open panel or
 // window. Returns false if there was nothing to close.
-const BACK_MODALS = ['#remoteBox', '#listsBox', '#recentBox', '#listEditBox', '#guestsBox', '#wifiBox'];
+const BACK_MODALS = ['#rowMenu', '#remoteBox', '#listsBox', '#recentBox', '#listEditBox', '#guestsBox', '#wifiBox'];
 window.ytlBack = () => {
   const open = BACK_MODALS.map((s) => $(s)).find((m) => m && !m.classList.contains('hidden'));
   if (open) { open.classList.add('hidden'); return true; }

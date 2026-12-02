@@ -119,6 +119,14 @@ class YouTubeDataTest {
     }
 
     @Test
+    fun networkSongRadio() {
+        val r = YouTubeData.mix(http, "kJQP7kiw5Fk")
+        println("song radio: ${r.size} videos, e.g. ${r.take(4).map { it.title }}")
+        assertTrue(r.count { it.videoId != "kJQP7kiw5Fk" } >= 10)
+        assertTrue(r.all { it.title.isNotEmpty() })
+    }
+
+    @Test
     fun networkMix() {
         val r = YouTubeData.playlist(http, "RDkJQP7kiw5Fk")
         println("mix: ${r.size} videos, e.g. ${r.take(3).map { it.title }}")

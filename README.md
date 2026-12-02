@@ -18,6 +18,7 @@ The app is available in **English and French** (it follows your phone's language
 - **Built-in YouTube search**, no account needed, with autocomplete and more results as you scroll. Import YouTube playlists, save your own playlists in the app and edit them (rename, reorder, remove songs).
 - **From the YouTube app**: Share → "TV: play now", "TV: play next" or "TV: add to the end".
 - **Party mode**: guests scan a QR code (and first, if you want, a QR code that connects them to your Wi-Fi) and control the music from their phone's browser (Android or iPhone), without installing anything. Fair queue (everyone takes turns), detailed guest rights (add, play next, pause, skip, volume, reorder, remove…), guests promoted to admin, votes to skip a song and 👍 to move a song up.
+- **Radio of a song**: one tap in the search plays a song, followed by similar songs (YouTube's mix).
 - **Radio mode**: similar songs are added when the queue ends. TV autoplay setting.
 - **Lock screen and notification** controls, plus a **Quick Settings tile** (play/pause from the panel at the top of the screen); the phone's **volume buttons** control the TV (app open or phone locked).
 - **Recently played**: the last 100 songs, kept even after the queue is cleared, to play one again in a tap.

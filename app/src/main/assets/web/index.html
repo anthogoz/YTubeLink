@@ -28,6 +28,7 @@
   <symbol id="i-queue" viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 0 0 16 14a3 3 0 1 0 3 3V8h3V6h-5z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
   <symbol id="i-party" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
   <symbol id="i-radio" viewBox="0 0 24 24"><path d="M3.24 6.15C2.51 6.43 2 7.17 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8c0-1.11-.89-2-2-2H8.3l8.26-3.34L15.88 1 3.24 6.15zM7 20a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm13-8h-2v-2h-2v2H4V8h16v4z"/></symbol>
   <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M10.59 9.17 5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></symbol>
   <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></symbol>
@@ -133,11 +134,8 @@
     </div>
     <div id="sSug" class="sug" role="listbox" data-i18n-attr="aria-label:suggestions_aria"></div>
     <div class="sres">
-      <div class="legend">
-        <span class="jump-only"><svg class="ic"><use href="#i-play"/></svg> <span data-i18n="legend_now">now</span></span>
-        <span class="jump-only"><svg class="ic"><use href="#i-playnext"/></svg> <span data-i18n="legend_next">next</span></span>
-        <span><svg class="ic"><use href="#i-plus"/></svg> <span data-i18n="legend_end">at the end</span></span>
-      </div>
+      <!-- A tap on a song adds it to the queue; the ⋮ button opens the other choices. -->
+      <p class="hint tapnote"><span data-i18n-html="tap_hint">Tap a song to <b>add it to the queue</b>.</span> <span class="jump-only"><svg class="ic sm"><use href="#i-more"/></svg> <span data-i18n="tap_hint_more">for more choices.</span></span></p>
       <p class="hint tip" data-i18n="tip_playlist">Tip: paste a YouTube playlist link to add all its videos.</p>
       <p id="limitedHint" class="hint guest-only hidden" data-i18n="limited_hint">The host limited guests: you can add songs at the end of the queue and remove yours.</p>
       <div id="sResults" class="list"></div>
@@ -367,6 +365,14 @@
     <div class="vhead"><b data-i18n="recently_played">Recently played</b><button id="recentClose" class="ib" type="button" data-i18n-attr="aria-label:close"><svg class="ic"><use href="#i-close"/></svg></button></div>
     <div id="recentList" class="list"></div>
     <button id="recentClear" class="btn ghost small hidden" type="button" data-i18n="clear_history">Clear the history</button>
+  </div>
+</div>
+
+<!-- Choices for a song of the search or of "Recently played" (⋮ button). -->
+<div id="rowMenu" class="modal bottom hidden">
+  <div class="sheet menu-sheet">
+    <div class="menu-head"><img id="rmArt" alt=""><div class="mh-txt"><div id="rmTitle" class="mh-t"></div><div id="rmAuthor" class="mh-a"></div></div></div>
+    <div id="rmList" class="menu-list"></div>
   </div>
 </div>
 

@@ -225,7 +225,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
 .a { color: var(--muted); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .badge { color: var(--acc); font-weight: 700; margin-right: 6px; }
 .handle { width: 32px; height: 44px; display: grid; place-items: center; color: var(--muted); touch-action: none; flex: none; }
-.acts, .acts3 { display: flex; gap: 2px; flex: none; }
+.acts { display: flex; gap: 2px; flex: none; }
 .ib { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--text); transition: background .15s, color .15s; }
 /* Hover only with a mouse: with a finger it would stay "stuck" after the tap. */
 @media (hover: hover) { .ib:hover { background: var(--panel2); } }
@@ -254,9 +254,11 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 0; bord
   flex: 1; min-width: 0; padding: 11px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); outline: none;
 }
 .searchbar input:focus { border-color: var(--acc); }
-.legend { display: flex; gap: 14px; color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
-.legend span { display: flex; align-items: center; gap: 4px; }
-.legend .ic { width: 16px; height: 16px; }
+/* Above the results: a tap adds, ⋮ for the other choices. */
+.tapnote { margin: 2px 0 10px; }
+.tapnote b { color: var(--text); font-weight: 600; }
+.tapnote .ic { vertical-align: -3px; }
+body.no-add .tapnote { display: none; }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 16px; margin-top: 22px; }
 
@@ -494,8 +496,33 @@ body.no-jump .jump-only { display: none !important; }
 .res .a { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .res .a .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .badge-ch { width: 14px; height: 14px; flex: none; fill: var(--muted); }
-.res .acts3 { margin-top: auto; padding-top: 4px; margin-left: -8px; }
-.res .acts3 .ib { width: 40px; height: 40px; }
+/* The whole card is the button (adds to the queue); ⋮ opens the other choices. */
+.row.res { cursor: pointer; }
+.row.res:active { background: var(--panel2); }
+.row.res.busy { opacity: .6; }
+.row.res.added { border-color: var(--ok); }
+.res .more { flex: none; margin: -4px -6px 0 -6px; color: var(--muted); }
+/* Check mark over the thumbnail once added. */
+.res .thw .okb {
+  position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .5);
+  color: var(--ok); opacity: 0; transition: opacity .2s ease; pointer-events: none;
+}
+.res .thw .okb .ic { width: 44px; height: 44px; }
+.row.res.added .okb { opacity: 1; }
+
+/* Menu of a song (⋮): the choices written out, within thumb reach. */
+.menu-head { display: flex; align-items: center; gap: 12px; padding: 4px 4px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.menu-head img { width: 96px; aspect-ratio: 16 / 9; border-radius: 8px; object-fit: cover; background: var(--panel2); flex: none; }
+.menu-head img:not([src]), .menu-head img[src=""] { display: none; }
+.mh-txt { min-width: 0; }
+.mh-t { font-weight: 650; font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mh-a { color: var(--muted); font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi { display: flex; align-items: center; gap: 16px; width: 100%; padding: 12px 10px; border-radius: 14px; text-align: left; color: var(--text); font-size: 16px; }
+.mi:active { background: var(--panel2); }
+.mi .ic { color: var(--muted); }
+.mi.main { font-weight: 650; }
+.mi.main .ic { color: var(--acc); }
+.mi small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; margin-top: 1px; }
 
 /* ------------------------------------------ search bar and suggestions */
 /* The bar stays at the top while scrolling the results. */

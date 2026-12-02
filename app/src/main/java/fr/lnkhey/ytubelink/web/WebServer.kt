@@ -178,6 +178,17 @@ class WebServer(
                 okUndo(message)
             }
 
+            "radio" -> {
+                // Radio from a song: it plays now, then similar songs (YouTube's mix).
+                val id = YouTubeData.extractVideoId(b.optString("videoId"))
+                    ?: return error(Response.Status.BAD_REQUEST, I18n.t("link_not_recognized"))
+                val title = b.optString("title")
+                val meta = if (title.isNotEmpty()) VideoMeta(title, b.optString("author"), b.optDouble("dur", 0.0)) else null
+                val similar = Core.fetchMix(id)
+                // A guest can't flood the queue: 25 videos at most.
+                okUndo(Core.startRadio(id, meta, if (guest) similar.take(25) else similar, if (guest) guestName(session) else ""))
+            }
+
             "undo" -> ok(Core.undo(b.optString("id")))
 
             "vote/skip" -> ok(Core.voteSkip(if (guest) gid else "host"))
@@ -313,7 +324,7 @@ class WebServer(
             else -> "playback"
         }
         "resume" -> "playback"
-        "queue/play" -> "jump"
+        "queue/play", "radio" -> "jump"
         "queue/move", "queue/shuffle" -> "reorder"
         "queue/clear" -> "remove"
         "vote/skip", "vote/like" -> "votes"

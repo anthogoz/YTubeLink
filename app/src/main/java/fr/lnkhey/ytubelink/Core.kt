@@ -1605,7 +1605,9 @@ object Core : LoungeClient.Listener {
         nowKnown = true
         val vid = d?.optString("videoId")?.ifEmpty { null }
         val prevVid = pb.videoId
+        val prevState = pb.state
         val prevLeft = if (pb.duration > 0) pb.duration - pb.positionNow() else Double.MAX_VALUE
+        val prevAge = now() - pb.updatedAt
         if (d != null) applyPlayback(d)
         if (vid == null) {
             if (pendingVideo == null || now() > pendingUntil) {
@@ -1627,17 +1629,33 @@ object Core : LoungeClient.Listener {
                 pendingVideo = null
             }
         }
-        // Repeating a song but the TV went on to something else at its end
-        // (its next video or its autoplay): back to the song.
+        // The TV left the previous video by itself, at its end (its next
+        // video or its autoplay), not because someone chose another one.
+        val movedOn = pending == null && prevVid != null && vid != prevVid &&
+            QueueGuard.leftAtEnd(prevState, prevLeft, prevAge)
+        // Repeating a song but the TV went on to something else: back to the song.
         val looping = items.getOrNull(current)
-        if (pending == null && looping != null && repeatsSong() && prevVid == looping.videoId &&
-            vid != prevVid && prevLeft < 10
-        ) {
+        if (movedOn && looping != null && repeatsSong() && prevVid == looping.videoId) {
             Journal.log(TAG, "repeat: the TV went on to $vid, back to the song")
             playIndex(current, 0.0)
             saveQueue()
             changed()
             return
+        }
+        // The TV went on with its autoplay while songs are still waiting in
+        // the queue (it lost our "next", or never got it): the queue comes
+        // first. Without this, the app went "external" and the autoplay kept
+        // playing until "Resume my queue".
+        if (movedOn && items.none { it.videoId == vid }) {
+            val ours = looping != null && !external && prevVid == looping.videoId
+            val next = if (ours) nextIndex() else if (current + 1 < items.size) current + 1 else null
+            if (next != null) {
+                Journal.log(TAG, "the TV went on with its autoplay ($vid) instead of the queue: back to the queue")
+                if (ours) playIndex(next, 0.0) else resumeInternal()
+                saveQueue()
+                changed()
+                return
+            }
         }
         pb.videoId = vid
         when {
@@ -1716,7 +1734,17 @@ object Core : LoungeClient.Listener {
     /** Safety net: if the TV stays stopped at the end of a video, start the next one. */
     @Synchronized
     private fun endCheck(videoId: String?) {
-        if (pb.state != 0 || pb.videoId != videoId || external) return
+        if (pb.state != 0 || pb.videoId != videoId) return
+        if (external) {
+            // A video from outside the queue ended and songs are waiting: back to the queue.
+            if (current + 1 < items.size) {
+                Journal.log(TAG, "a video outside the queue ended: back to the queue")
+                resumeInternal()
+                saveQueue()
+                changed()
+            }
+            return
+        }
         val ours = current in items.indices && items[current].videoId == videoId
         val next = if (ours && repeatsSong()) current else if (ours) nextIndex() else null
         if (next != null && Settings.repeat != "off") Journal.log(TAG, "repeat: the TV stopped, playing item ${next + 1} again")

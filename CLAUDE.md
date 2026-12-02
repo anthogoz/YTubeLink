@@ -20,6 +20,7 @@ This file sums up the architecture, design choices and known pitfalls. The user-
   - When the `nowPlaying` event matches `current + 1`, we move along with the TV.
   - If the TV plays a video unknown to the queue, the state is `external`: the interface offers "Resume my queue".
   - `pendingVideo` (8 s) ignores old events received right after a `setPlaylist`.
+  - Queue first: if the TV leaves a video by itself at its end (`QueueGuard.leftAtEnd`: ended less than 20 s before, or less than 10 s left) for a video outside the queue (its autoplay, because it lost our "next" or never got it) while songs are waiting, the app plays the next one of the queue (`resumeInternal` after an `external` video) instead of going `external`. `endCheck` does the same when an `external` video ends and the TV stops. Seen on the Fire TV (2026-12-01): the autoplay kept the TV until "Resume my queue". Tested in `QueueGuardTest`.
 - `lounge/LoungeClient.kt`: client for YouTube's (unofficial) Lounge API, the protocol behind "Link with TV code".
   - Pairing: `pairing/get_screen` with `pairing_code`; token renewal: `pairing/get_lounge_token_batch`.
   - Session: `bc/bind` as POST (RID=1, VER=8, CVER=1), then long-polling GET (RID=rpc, TYPE=xmlhttp, AID = last event).
@@ -105,7 +106,7 @@ This file sums up the architecture, design choices and known pitfalls. The user-
 
 - AGP 8.13.1, Kotlin 2.2.21, Gradle 9.2.0 through the `gradlew` wrapper (also works with a recent JDK, tested with JDK 25). compileSdk and targetSdk 35, minSdk 26, JVM target 17. The Android SDK path goes in `local.properties` (never committed).
 - **Signing key: never in the repository** (`*.p12`, `*.jks`, `*.keystore` are ignored). `app/build.gradle.kts` reads it from the `YTL_KEYSTORE`, `YTL_KEYSTORE_PASSWORD`, `YTL_KEY_ALIAS`, `YTL_KEY_PASSWORD` variables, otherwise from `local.properties` (`ytl.keystore`, `ytl.storePassword`, `ytl.keyAlias`, `ytl.keyPassword`). Without a key, the APK is signed with Android's debug key. The same key must sign every published version, otherwise updates no longer install over the previous one.
-- GitHub Actions workflow: `.github/workflows/build.yml`. It builds `assembleDebug`, runs the offline tests (`FairTest`, `ThumbColorTest`, `I18nTest`, `UpdatesTest`, `WifiQrTest`) and, if the `KEYSTORE_BASE64` (file in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets exist, publishes the signed APK in a GitHub Release (not for pull requests).
+- GitHub Actions workflow: `.github/workflows/build.yml`. It builds `assembleDebug`, runs the offline tests (`FairTest`, `ThumbColorTest`, `I18nTest`, `UpdatesTest`, `WifiQrTest`, `QueueGuardTest`) and, if the `KEYSTORE_BASE64` (file in base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets exist, publishes the signed APK in a GitHub Release (not for pull requests).
 - Version number: `GITHUB_RUN_NUMBER + 14` (14 versions published before the code was opened; Android refuses to install a smaller `versionCode`). 1 locally: to install a local build over a published one, use `adb install -r -d`.
 - Tests: `./gradlew :app:testDebugUnitTest`. `YouTubeDataTest` really queries YouTube and SponsorBlock: run it again when search, radio or import break (YouTube often changes its format).
 
